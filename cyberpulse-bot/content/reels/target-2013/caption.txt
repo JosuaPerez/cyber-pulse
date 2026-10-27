@@ -1,0 +1,24 @@
+Una cuenta de proveedor puede abrir más puertas de las que imaginas.
+
+Target, 2013: un caso histórico para revisar cómo protegemos hoy los accesos de terceros.
+
+Tres preguntas para tu equipo:
+• ¿Qué puede tocar cada proveedor?
+• ¿Cómo se protege su acceso?
+• ¿Quién responde a las alertas?
+
+Guárdalo y dime cuál necesitas revisar primero.
+
+Diagramas ilustrativos. Las cifras de cuentas de tarjetas y personas pueden solaparse: no se suman. Los 61 millones de dólares son gastos brutos del cuarto trimestre fiscal de 2013, antes del seguro; no el coste total del incidente. La ventana de exposición mostrada corresponde al comunicado inicial de Target.
+
+Fuentes consultadas el 26/10/2026:
+Target, comunicado del 19/12/2013:
+https://corporate.target.com/news-features/article/2013/12/target-confirms-unauthorized-access-to-payment-car
+Target, actualización del 10/01/2014:
+https://corporate.target.com/press/release/2014/01/target-provides-update-on-data-breach-and-financial-performance
+Target, resultados del 26/02/2014:
+https://corporate.target.com/press/release/2014/02/target-reports-fourth-quarter-and-full-year-2013-earnings
+Comité de Comercio del Senado de EE. UU., informe del 26/03/2014 (recoge reportes públicos y análisis):
+https://www.commerce.senate.gov/wp-content/uploads/media/doc/2014%200325%20Target%20Kill%20Chain%20Analysis.pdf
+
+#Ciberseguridad #SeguridadEmpresarial #GestionDeProveedores #CyberPulse
