@@ -4,7 +4,7 @@ import asyncio
 import logging
 import subprocess
 
-from app.voz_educativa import generar_escenas
+from app.voz_educativa import DEFAULT_MODEL, DEFAULT_STYLE, ErrorVoz, generar_escenas
 
 from .case_timeline import make_timeline, output_time
 from .render import ffmpeg_exe
@@ -12,15 +12,24 @@ from .render import ffmpeg_exe
 LOGGER = logging.getLogger(__name__)
 
 
-def prepare_case_audio(cues, output, voice, effects_path):
+def prepare_case_audio(cues, output, voice, effects_path, *, provider="gemini",
+                       model=DEFAULT_MODEL, style=DEFAULT_STYLE):
     from moviepy import AudioFileClip
 
     try:
         async def request():
-            return await asyncio.wait_for(generar_escenas(
-                [s["text"] for s in cues["narration"]], output / "voice-cache",
-                provider="edge", voice=voice,
-            ), timeout=240)
+            for attempt in range(4):
+                try:
+                    return await asyncio.wait_for(generar_escenas(
+                        [s["text"] for s in cues["narration"]], output / "voice-cache",
+                        provider=provider, voice=voice, model=model, style=style,
+                    ), timeout=600)
+                except ErrorVoz as error:
+                    if "HTTP 429" not in str(error) or attempt == 3:
+                        raise
+                    delay = min(30 * (attempt + 1), 60)
+                    LOGGER.warning("Cuota temporal de voz: espera %ds; se reutiliza la caché", delay)
+                    await asyncio.sleep(delay)
 
         paths = asyncio.run(request())
         durations = []

@@ -103,15 +103,25 @@ def render_case(html, timeline, audio, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "media/reels/target-2013")
+    parser.add_argument("--output", type=Path, default=ROOT / "media/reels/target-2013-charon")
     parser.add_argument("--effects-video", type=Path, help="MP4 local original: solo reutiliza sus efectos")
-    parser.add_argument("--voice", default="es-DO-EmilioNeural")
+    parser.add_argument("--voice", help="Modificación explícita de la voz del perfil")
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
         output = args.output.resolve()
         output.mkdir(parents=True, exist_ok=True)
+        profile = json.loads((ROOT / "content/reels/voice-profile.json").read_text(encoding="utf-8"))
+        if args.voice:
+            profile["voice"] = args.voice
+        if profile["provider"] != "gemini" or not profile["voice"]:
+            raise ValueError("El perfil aprobado requiere Gemini y una voz explícita")
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env")
+        LOGGER.info("Perfil de narración: %s / %s / %s", profile["provider"],
+                    profile["voice"], profile["model"])
         cues = json.loads((CONTENT / "case.json").read_text(encoding="utf-8"))
         (output / "caption.txt").write_text(
             (CONTENT / "caption.txt").read_text(encoding="utf-8"), encoding="utf-8")
@@ -122,7 +132,11 @@ def main():
                             str(args.effects_video.resolve()), "-vn", "-ar", "48000",
                             "-c:a", "pcm_s16le", str(effects)], check=True,
                            capture_output=True, timeout=60)
-        timeline, audio = prepare_case_audio(cues, output, args.voice, effects)
+        timeline, audio = prepare_case_audio(cues, output, profile["voice"], effects,
+                                            provider=profile["provider"], model=profile["model"],
+                                            style=profile["style"])
+        (output / "voice-profile.json").write_text(json.dumps(profile, ensure_ascii=False, indent=2),
+                                                   encoding="utf-8")
         (output / "timing.json").write_text(json.dumps(timeline, indent=2), encoding="utf-8")
         # Export captions from the exact same timeline as the narration.
         def stamp(t):

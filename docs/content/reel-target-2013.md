@@ -20,7 +20,8 @@ gastos brutos y magnitudes diferenciadas. Las preguntas finales son orientación
 
 ## Regenerar
 
-Desde `cyberpulse-bot`, con las dependencias del runtime de reels (Edge TTS 7.3.1):
+Desde `cyberpulse-bot`, con las dependencias del runtime de reels y `GEMINI_API_KEY`
+en el entorno o en `.env` (se carga solo para la voz, sin arrancar el bot):
 
 ```powershell
 python -m app.reels.case_real --effects-video C:/Users/josua/Downloads/cyberpulse_caso_real_01.mp4
@@ -37,6 +38,8 @@ docker build -f Dockerfile.reels -t cyberpulse-reels:local .
 docker run --rm --init --entrypoint python --mount "type=bind,source=$((Get-Location).Path)/media,target=/bot/media" cyberpulse-reels:local -m app.reels.case_real
 ```
 
+Para Docker, pasa la clave como variable de entorno (`-e GEMINI_API_KEY`, cargada
+previamente en la sesión; no escribas su valor en comandos ni logs).
 Para conservar los efectos en Docker, monta también el MP4 original como archivo de solo lectura
 y pásalo con `--effects-video /ruta/montada/original.mp4`.
 
@@ -45,10 +48,22 @@ de 50 segundos se mapea a una línea de tiempo más larga cuando una frase lo ne
 No se acelera la voz. El mismo mapeo gobierna subtítulos, animaciones y efectos.
 No aplica el límite de 21 segundos del piloto Mito vs. mecanismo.
 
-Salida en `media/reels/target-2013`: MP4 narrado 1080×1920 a 30 fps, H.264 a 5 Mbps,
+El perfil de voz se guarda en `content/reels/voice-profile.json`: Gemini, Charon,
+modelo y estilo del reel anterior de contraseñas. Se reutiliza la caché por texto,
+voz, modelo y estilo. No hay cambio automático a Edge si Gemini falla. La generación
+consume la cuota configurada del proveedor. `--voice` permite una modificación explícita.
+El perfil queda también registrado junto al video. Otros generadores existentes
+no cambian automáticamente de proveedor con este ajuste.
+El 27/10/2026 se comprobó que los seis hashes de audio del piloto anterior
+coinciden con este proveedor, voz, modelo y estilo. Ante HTTP 429 se permiten
+cuatro intentos con esperas de 30/60/60 segundos, reutilizando los fragmentos
+ya generados. Otros errores detienen la preparación.
+
+Salida en `media/reels/target-2013-charon`: MP4 narrado 1080×1920 a 30 fps, H.264 a 5 Mbps,
 AAC, portada, audio, SRT, vista previa HTML y tiempos. `verification.json` confirma
 decodificación completa, dimensiones, duración, códec, audio y faststart. La revisión
 estética/editorial final sigue siendo humana. No publica ni programa nada.
+La versión anterior con Emilio se conserva en `media/reels/target-2013`.
 
 ## Caption
 
