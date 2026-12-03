@@ -1,0 +1,11 @@
+{
+  "total": 34,
+  "narration": [
+    {"a": 0, "b": 5, "text": "¿Puede una búsqueda cambiar lo que le pides a una base de datos?"},
+    {"a": 5, "b": 12, "text": "En esta tienda ficticia, la aplicación pega lo que escribes en el texto de la consulta."},
+    {"a": 12, "b": 21, "text": "Si la base interpreta parte de esa entrada como una instrucción, la consulta puede devolver datos fuera del resultado previsto."},
+    {"a": 21, "b": 30, "text": "La defensa: usa consultas parametrizadas. Mantén fija la instrucción y pasa el valor de búsqueda por separado."},
+    {"a": 30, "b": 34, "text": "Guárdalo para tu próxima revisión de código."}
+  ],
+  "caption": "Una búsqueda envía un dato. Si la aplicación lo mezcla con el texto de una consulta, la base de datos puede interpretar parte de la entrada como SQL.\n\nEn esta tienda ficticia, la defensa es mantener fija la estructura de la consulta y enviar el valor como parámetro.\n\nGuárdalo para tu próxima revisión de código.\n\nFuentes: MITRE CWE-89 y OWASP SQL Injection Prevention Cheat Sheet.\nhttps://cwe.mitre.org/data/definitions/89.html\nhttps://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html\n\n#CyberPulse #Ciberseguridad #SQLInjection #AppSec #DesarrolloSeguro"
+}

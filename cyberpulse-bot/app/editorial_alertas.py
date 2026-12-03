@@ -61,6 +61,8 @@ def cita_presente(cita: str, fuente: str) -> bool:
 # Filtro conservador, no una prueba de implicación semántica. Controles desconocidos
 # quedan para revisión; mencionar un ataque no respalda una recomendación.
 CONTROLES = (
+    r"(?:bloque\w*|restring\w*|block\w*|deny\w*|denying)\s+(?:el\s+)?acceso\s+web|(?:block\w*|deny\w*|denying)\s+web\s+access",
+    r"(?=.*\bmanual\w*\b)(?=.*(?:fuera de la ra[ií]z web|outside the web root|folder the web server does not serve)).*(?:actualiz\w*|updat\w*)",
     r"bloqueador\w*.*(?:anuncio|publicidad)|ad[- ]?block\w*",
     r"actualiz\w*|parche\w*|updat\w*|patch\w*|\bhotfix(?:es)?\b|\bfix(?:es)?\b",
     r"copia\w* de seguridad|respald\w*|backups?",
@@ -75,7 +77,7 @@ CONTROLES = (
 )
 RECOMENDACION = re.compile(
     r"\b(recommend\w*|should|must|advis\w*|urge\w*|use|install|enable|apply|keep|"
-    r"rotate|recomienda\w*|debe\w*|aconseja\w*|usa|instala|activa|aplica|rota)\b", re.IGNORECASE)
+    r"rotate|block|deny|stop|update|recomienda\w*|debe\w*|aconseja\w*|usa|instala|activa|aplica|rota|bloquea|actualiza)\b|\bsafe route\b", re.IGNORECASE)
 NEGACION = re.compile(r"\b(not|never|without|cannot|no|nunca|sin)\b|n['’]t\b", re.IGNORECASE)
 CONSULTAS = {
     "administradores": "Consulta el aviso y verifica con tu equipo qué medidas corresponden a tu entorno.",
@@ -98,6 +100,12 @@ def respaldo_accion(texto: str, evidencia: str) -> bool:
     if NEGACION.search(instruccion) or not RECOMENDACION.search(evidencia):
         return False
     controles = [p for p in CONTROLES if re.search(p, instruccion, re.IGNORECASE)]
+    # Una cita sobre otro directorio no respalda bloquear el que propone el modelo.
+    patron_ruta = r"(?<![\w:])/?(?:[\w.-]+/)+[\w.-]+/?"
+    rutas = {ruta.strip("/.,;").casefold() for ruta in re.findall(patron_ruta, instruccion)}
+    rutas_citadas = {ruta.strip("/.,;").casefold() for ruta in re.findall(patron_ruta, evidencia)}
+    if not rutas.issubset(rutas_citadas):
+        return False
     if re.search(r"desinstal\w*|uninstall\w*", instruccion, re.IGNORECASE):
         evidencia = re.sub(
             r"\bwho cannot (?:upgrade|update)(?: to a secure version)?(?= are advised to uninstall)",

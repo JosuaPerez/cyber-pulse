@@ -6,6 +6,7 @@ from app.historial_db import (
     inicializar_db,
     marcar_tema_usado,
     marcar_revision_manual,
+    posponer_por_servicio_ia,
     registrar_deteccion,
     registrar_fallo,
     registrar_publicacion_ambigua,
@@ -14,6 +15,31 @@ from app.historial_db import (
     tema_ya_usado,
     ya_procesada,
 )
+
+
+def test_servicio_ia_aplaza_sin_agotar_intentos(tmp_path):
+    import sqlite3
+    ruta = tmp_path / "historial.sqlite3"
+    ahora = datetime(2026, 11, 8, tzinfo=timezone.utc)
+    registrar_deteccion("ia-503", "Noticia", ruta)
+    for _ in range(5):
+        assert posponer_por_servicio_ia("ia-503", ruta, ahora=ahora)
+    with sqlite3.connect(ruta) as conexion:
+        assert conexion.execute(
+            "SELECT intentos, requiere_revision FROM publicaciones WHERE clave_historial='ia-503'"
+        ).fetchone() == (0, 0)
+    assert not reservar_publicacion("ia-503", ruta, ahora=ahora + timedelta(minutes=14))
+    assert reservar_publicacion("ia-503", ruta, ahora=ahora + timedelta(minutes=16))
+
+
+def test_servicio_ia_no_desbloquea_revision_ni_publicacion_ambigua(tmp_path):
+    ruta = tmp_path / "historial.sqlite3"
+    registrar_deteccion("manual", "Noticia", ruta)
+    marcar_revision_manual("manual", ruta)
+    assert not posponer_por_servicio_ia("manual", ruta)
+    registrar_deteccion("ambigua", "Noticia", ruta)
+    registrar_publicacion_ambigua("ambigua", "contenedor", "sin confirmación", ruta)
+    assert not posponer_por_servicio_ia("ambigua", ruta)
 
 
 def test_insercion_nueva(tmp_path):

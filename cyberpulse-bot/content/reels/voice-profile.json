@@ -1,0 +1,6 @@
+{
+  "provider": "gemini",
+  "voice": "Charon",
+  "model": "gemini-3.8-flash-lite-tts",
+  "style": "Español latinoamericano. Voz de narrador educativo cercana, clara y natural. Ritmo ágil pero comprensible, con pausas breves entre frases. Sin dramatización, música ni efectos. Lee exactamente el texto proporcionado."
+}

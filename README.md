@@ -52,7 +52,61 @@ Ambos servicios corren en contenedores Docker separados, conectados por una red 
 
 1. Copia `.env.example` a `.env` en `cyberpulse-bot/` y completa tus credenciales (ver esa plantilla para la lista completa).
 2. `docker compose up --build` desde `cyberpulse-bot/`.
-3. Por defecto, `DRY_RUN=true`: el bot genera todo el contenido pero no publica nada, dejando una vista previa en `media/post_pendiente.txt` para revisión manual.
+3. El valor predeterminado del código es `DRY_RUN=true`, pero `.env` puede activarlo en modo de publicación. Comprueba el modo antes de arrancar. Los borradores completos se conservan en `media/revision-alertas/<fecha-UTC>/`, con imágenes, análisis, caption y manifiesto. `media/post_pendiente.txt` sigue apuntando al último resultado para compatibilidad.
+
+### Comprobación y primer ciclo
+
+Desde `cyberpulse-bot/`, con Docker Desktop disponible, construye los servicios y ejecuta la comprobación aislada.
+
+```powershell
+docker compose build
+docker compose up -d plantillas-vite
+docker compose run --rm -e DRY_RUN=true bot-python python -m app.comprobar_arranque
+```
+
+Esta comprobación verifica configuración mínima, escritura en disco, Chromium y carga de las plantillas. La presencia de credenciales requiere una comprobación externa adicional para confirmar permisos y vigencia.
+
+Genera como máximo un borrador y termina el proceso.
+
+```powershell
+docker compose run --rm -e DRY_RUN=true bot-python python -m app.bot_cyberpulse --once
+```
+
+Si Gemini devuelve un error temporal (por ejemplo 503), tras los reintentos cortos
+la noticia queda pendiente durante al menos 15 minutos, sin consumir intentos
+editoriales ni publicar. `--once` termina: para reintentar hay que ejecutar el
+comando de nuevo una vez vencida la espera. En modo continuo se reevalúa en los
+ciclos posteriores. Los rechazos editoriales y los bloqueos de publicación
+ambigua conservan sus controles.
+
+Para usar respaldos de texto, configura en `.env`:
+`GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-3.6-flash`.
+Se prueban en ese orden tras el principal ante 429, 500, 502, 503, 504 o modelo
+no encontrado (404). Cada respuesta debe pasar el mismo esquema y verificación
+contra la fuente; un rechazo editorial no activa otro modelo. Si todos fallan
+temporalmente, la noticia se aplaza. La API no garantiza cuota disponible por
+listar un modelo; la selección se basa en respuestas reales y no cambia voces.
+Los respaldos deben estar habilitados en tu cuenta y conservan sus tarifas.
+Un valor vacío desactiva el respaldo. El modelo que completó el análisis queda
+registrado en `meta.modelo_ia` y en el registro de ejecución.
+
+Las noticias nuevas distinguen `enfoque=accionable` (predeterminado: requiere
+medidas específicas respaldadas) de `informativo` (incidentes de terceros sin
+CVEs ni recomendaciones concretas). Una informativa requiere al menos dos citas,
+acciones vacías y conserva las comprobaciones de identidad, temporalidad y fuente.
+Su carrusel se identifica como «Noticias en contexto» y cierra con seguimiento
+de la fuente, sin severidad visible ni checklist de mitigaciones. No se convierte
+una vulnerabilidad o un rechazo de validación en informativa para publicarlo.
+
+Revisa la nueva carpeta en `media/revision-alertas/`. El manifiesto se escribe después de copiar todas las imágenes y permite distinguir paquetes completos de una exportación interrumpida. La noticia queda marcada para revisión en SQLite. Cambiar posteriormente a modo real no aprueba ni publica ese borrador automáticamente.
+
+Para un primer ciclo de publicación real de una noticia nueva, una vez revisados el modo y los permisos, usa la misma entrada con `DRY_RUN=false`.
+
+```powershell
+docker compose run --rm -e DRY_RUN=false bot-python python -m app.bot_cyberpulse --once
+```
+
+Evita ejecutar el ciclo único a la vez que el servicio continuo, porque comparten el directorio de render. El ciclo predeterminado continuo escanea cada 900 segundos y actualmente carece de un límite diario de publicaciones. Para habilitarlo tras el piloto, usa `docker compose up -d bot-python` y observa `docker compose logs -f bot-python`. Puedes detenerlo con `docker compose stop bot-python`.
 
 ## Estado del proyecto
 

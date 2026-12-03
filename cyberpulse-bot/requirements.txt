@@ -1,5 +1,5 @@
 boto3==1.43.108
-botocore==1.43.108
+botocore==1.43.114
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.4
 aiosignal==1.4.0
@@ -48,12 +48,12 @@ proto-plus==1.28.2
 protobuf==5.29.6
 pyasn1==0.6.4
 pyasn1_modules==0.4.2
-pycparser==3.0
-pycryptodomex==3.23.0
+pycparser==3.11
+pycryptodomex==3.24.1
 pydantic==2.13.5
 pydantic_core==2.46.5
 pyee==13.0.1
-pyparsing==3.3.2
+pyparsing==3.3.3
 PySocks==1.7.1
 python-dotenv==1.2.3
 requests==2.34.2

@@ -1,0 +1,39 @@
+{
+  "total": 50.0,
+  "scenes": [{"id":"hook","a":0,"b":4.6},{"id":"puerta","a":4.6,"b":12.4},{"id":"dentro","a":12.4,"b":20.6},{"id":"aviso","a":20.6,"b":30.2},{"id":"dano","a":30.2,"b":38.6},{"id":"cierre","a":38.6,"b":50}],
+  "tags":{"hook":"CASO REAL · 2013","puerta":"01 · LA PUERTA","dentro":"02 · DENTRO","aviso":"03 · LAS ALERTAS","dano":"04 · EL DAÑO","cierre":"05 · LO QUE TE LLEVAS"},
+  "hookPre":{"text":"> caso_real_01 // brecha de pagos // 2013","t0":0,"dur":0.55},
+  "hookA":{"text":"Una de las mayores brechas de tarjetas de 2013 no empezó en Target.","t0":0.3,"dur":2.2},
+  "hookB":{"lines":["EMPEZÓ EN UN","CONTRATISTA DE","CLIMATIZACIÓN."],"t0":2.7,"step":0.22},
+  "s1":{"A":0.4,"arr1":1.2,"B":2.3,"arr2":3.6,"C":4.9},
+  "s2":{"flip0":1,"step":0.3,"order":[5,6,1,10,4,7,0,9,2,11,3,8],"bar0":4.6,"bar1":7.4},
+  "s3":{"items":[0.8,2.6,4.8,6.7]},
+  "s4":{"n":[0.4,2.9,5.3],"dur":1.8},
+  "s5":{"cards":[0.9,2.5,4.1],"cta":7,"src":8},
+  "subs":[
+    {"a":5.4,"b":8.6,"h":"Los atacantes robaron credenciales de un <b class='am'>contratista externo</b>."},
+    {"a":8.8,"b":12.2,"h":"Con ellas accedieron a la <b class='cy'>red de Target</b>."},
+    {"a":13,"b":16.6,"h":"Ya dentro, instalaron <b class='rd'>malware</b> en las cajas registradoras."},
+    {"a":16.8,"b":20.3,"h":"Según el aviso inicial: del <b>27 de noviembre</b> al <b>15 de diciembre</b>, datos de pago expuestos."},
+    {"a":21.2,"b":25.2,"h":"Según el informe del Senado, Target recibió <b class='am'>alertas automáticas</b>."},
+    {"a":25.4,"b":29.9,"h":"Saltaron alertas. <b class='rd'>No se respondió a tiempo.</b>"},
+    {"a":30.8,"b":34.6,"h":"<b class='am'>40 millones</b> de cuentas de tarjetas y hasta <b class='rd'>70 millones</b> de personas con datos expuestos."},
+    {"a":34.8,"b":38.3,"h":"Cuarto trimestre fiscal de 2013: <b class='cy'>61 millones de dólares</b> en gastos brutos, antes del seguro."},
+    {"a":39.4,"b":43.6,"h":"Un proveedor no es solo un contrato. <b class='cy'>También es una puerta.</b>"},
+    {"a":45.8,"b":49.6,"h":"Revísalo con tu equipo <b class='cy'>esta semana</b>."}
+  ],
+  "narration":[
+    {"a":0.3,"b":2.6,"text":"Una de las mayores brechas de tarjetas de 2013 no empezó en Target."},
+    {"a":2.7,"b":4.5,"text":"Empezó en un contratista de climatización."},
+    {"a":5.4,"b":8.6,"text":"Los atacantes robaron credenciales de un contratista externo."},
+    {"a":8.8,"b":12.2,"text":"Con ellas accedieron a la red de Target."},
+    {"a":13,"b":16.6,"text":"Ya dentro, instalaron malware en las cajas registradoras."},
+    {"a":16.8,"b":20.3,"text":"Según el aviso inicial: del 27 de noviembre al 15 de diciembre, datos de pago expuestos."},
+    {"a":21.2,"b":25.2,"text":"Según el informe del Senado, Target recibió alertas automáticas."},
+    {"a":25.4,"b":29.9,"text":"Saltaron alertas. No se respondió a tiempo."},
+    {"a":30.8,"b":34.6,"text":"Cuarenta millones de cuentas de tarjetas y hasta setenta millones de personas con datos expuestos."},
+    {"a":34.8,"b":38.3,"text":"Cuarto trimestre fiscal de 2013: sesenta y un millones de dólares en gastos brutos, antes del seguro."},
+    {"a":39.4,"b":43.6,"text":"Un proveedor no es solo un contrato. También es una puerta."},
+    {"a":45.8,"b":49.6,"text":"Revísalo con tu equipo esta semana."}
+  ]
+}

@@ -5,6 +5,17 @@ import { readSupportVisual, readEditorial, editorialLabels } from '../src/alert-
 const source = 'https://www.mozilla.org/en-US/security/advisories/mfsa2026-106/';
 const visual = JSON.stringify({ tipo: 'firefox_version', version: '158' });
 
+test('noticia informativa tiene contexto y seguimiento, sin badge de severidad', () => {
+  const data = { tipo_noticia: 'incidente', enfoque: 'informativo', audiencia: 'general',
+    temporalidad: 'vigencia_no_confirmada', limite: 'No permite identificar las cuentas individuales afectadas.' };
+  const e = readEditorial(JSON.stringify(data));
+  assert.equal(e.enfoque, 'informativo');
+  assert.equal(editorialLabels(e).informative, true);
+  assert.equal(editorialLabels(e).context, 'NOTICIA EN CONTEXTO');
+  assert.equal(readEditorial(JSON.stringify({ ...data, tipo_noticia: 'vulnerabilidad' })), null);
+  assert.equal(readEditorial(JSON.stringify({ ...data, enfoque: 'arbitrario' })), null);
+});
+
 test('contrato v3 conserva explotación histórica sin sustituirla por una negación', () => {
   const e = readEditorial(JSON.stringify({
     tipo_noticia: 'vulnerabilidad', audiencia: 'mixta', temporalidad: 'historica',

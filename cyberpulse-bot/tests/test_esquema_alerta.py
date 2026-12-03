@@ -136,7 +136,9 @@ def test_reintenta_con_motivo_y_guarda_auditoria(sin_red):
     assert data["meta"]["editorial_version"] == 3
     assert "InventedPulseX no aparece" in cliente.llamadas[1]["contents"]
     assert [r["estado"] for r in auditoria] == ["rechazado", "validado"]
-    assert cliente.llamadas[0]["config"].response_json_schema == AnalisisAlerta.model_json_schema()
+    schema = cliente.llamadas[0]["config"].response_json_schema
+    assert 'impacto_declarado' in schema['required']
+    assert schema['properties'] == AnalisisAlerta.model_json_schema()['properties']
 
 
 def test_agotamiento_no_devuelve_paquete(sin_red):

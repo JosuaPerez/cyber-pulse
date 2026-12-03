@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -10,7 +11,7 @@ from google import genai
 from PIL import Image
 
 from app import config
-from app.analizador import analizar_noticia
+from app.analizador import analizar_noticia, RevisionEditorialRequerida
 from app.generador import generar_imagenes_carrusel
 
 
@@ -18,6 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="Artículo HTTPS; se descarga con http_seguro")
     parser.add_argument("--title", required=True, help="Título real del artículo")
+    parser.add_argument("--source-text", type=Path, help="Texto fuente local para una prueba aislada; no cambia la lista de fuentes del bot")
+    parser.add_argument('--publication-date', default='', help='Fecha ISO verificada en los metadatos del artículo local')
     args = parser.parse_args()
     if urlsplit(args.url).scheme != "https":
         parser.error("La fuente debe usar HTTPS")
@@ -35,14 +38,25 @@ def main():
     config.IMAGENES_DIR = output
     auditoria = []
     try:
+        noticia = {"title": args.title, "link": args.url, "summary": ""}
+        if args.publication_date:
+            noticia['fecha_publicacion'] = args.publication_date
+        if args.source_text:
+            noticia["summary"] = args.source_text.read_text(encoding="utf-8")
         with genai.Client(api_key=config.GEMINI_API_KEY) as client:
-            data = analizar_noticia(client, {"title": args.title, "link": args.url, "summary": ""},
-                                    modelo=config.GEMINI_MODEL, auditoria=auditoria)
-        data["meta"]["fuente_nombre"] += " · REVISIÓN SIN PUBLICAR"
+            try:
+                data = analizar_noticia(client, noticia, modelo=config.GEMINI_MODEL, auditoria=auditoria)
+            except RevisionEditorialRequerida as exc:
+                data = exc.borrador
+                logging.warning("Borrador pendiente de revisión; exportación no publicable: %s", exc)
+        data["meta"]["revision_exportada"] = True
+        (output / "validacion.json").write_text(json.dumps({
+            "requiere_revision": data["meta"].get("requiere_revision", False),
+            "motivos": data["meta"].get("motivos_revision", [])}, ensure_ascii=False, indent=2), encoding="utf-8")
         (output / "analisis.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         paths = generar_imagenes_carrusel(data, variante_alerta="clara")
-        if len(paths) != 4:
-            raise RuntimeError("La revisión requiere exactamente cuatro imágenes")
+        if len(paths) not in (3, 4):
+            raise RuntimeError("La revisión requiere tres o cuatro imágenes")
         sheet = Image.new("RGB", (1080, 1350), "#080f20")
         for index, path in enumerate(paths):
             with Image.open(path) as rendered:

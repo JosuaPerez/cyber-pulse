@@ -30,7 +30,9 @@ export function readEditorial(value) {
         typeof e.limite !== 'string' || e.limite.length < 15 || e.limite.length > 100) return null;
     const tipo = e.tipo_noticia ?? 'incidente';
     if (!['incidente', 'vulnerabilidad', 'riesgo_operativo'].includes(tipo)) return null;
-    return { tipo_noticia: tipo, audiencia: e.audiencia, temporalidad: e.temporalidad, limite: e.limite,
+    const enfoque = e.enfoque ?? 'accionable';
+    if (!['accionable', 'informativo'].includes(enfoque) || (enfoque === 'informativo' && tipo !== 'incidente')) return null;
+    return { tipo_noticia: tipo, enfoque, audiencia: e.audiencia, temporalidad: e.temporalidad, limite: e.limite,
       nota_vigencia: typeof e.nota_vigencia === 'string' && e.nota_vigencia.length <= 110 ? e.nota_vigencia : '',
       alcance: typeof e.alcance === 'string' && e.alcance.length <= 240 ? e.alcance : '' };
   } catch { return null; }
@@ -38,9 +40,11 @@ export function readEditorial(value) {
 
 export function editorialLabels(e) {
   const policy = e?.tipo_noticia === 'riesgo_operativo';
+  const informative = e?.enfoque === 'informativo';
   return {
     policy,
-    context: policy ? 'RIESGO OPERATIVO' : null,
+    informative,
+    context: informative ? 'NOTICIA EN CONTEXTO' : policy ? 'RIESGO OPERATIVO' : null,
     status: e?.nota_vigencia || (policy ? 'Prácticas y políticas de uso; no confirma una brecha en tu organización.' :
       e?.temporalidad === 'historica' ? 'Hechos pasados documentados; actividad actual no confirmada.' :
         'Vigencia actual sin confirmar: consulta el contexto de la fuente.'),
