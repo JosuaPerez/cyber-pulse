@@ -23,6 +23,10 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 3
+    ignore:
+      # Python 3.15 requiere subir pillow/pydantic_core (sin wheels); migrar en una rama propia.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
     directory: /cyberpulse-templates
