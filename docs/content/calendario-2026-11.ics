@@ -1,0 +1,102 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//CyberPulse//Plan editorial//ES
+CALSCALE:GREGORIAN
+X-WR-CALNAME:CyberPulse - plan editorial (no programa Meta)
+BEGIN:VEVENT
+UID:4b4f611b-b596-56c4-b9e8-f84c475d4e43
+DTSTAMP:20261104T120000Z
+DTSTART:20261105T230000Z
+DTEND:20261105T233000Z
+SUMMARY:Reel: Te llama tu banco. Sabe tu nombre.
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:ba4833f1-ae2c-5da4-9cf3-60de29e59c30
+DTSTAMP:20261104T120000Z
+DTSTART:20261107T230000Z
+DTEND:20261107T233000Z
+SUMMARY:Carrusel: Te llaman del «banco»: detente\, cuelga y verifica
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:dd38b481-e0c2-5c5c-aa93-8f96ebac90c5
+DTSTAMP:20261104T120000Z
+DTSTART:20261110T230000Z
+DTEND:20261110T233000Z
+SUMMARY:Reel: Te piden el código de WhatsApp. ¿Para qué?
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:cc9be0ef-033a-58db-88f2-766abbc947cb
+DTSTAMP:20261104T120000Z
+DTSTART:20261112T230000Z
+DTEND:20261112T233000Z
+SUMMARY:Reel: Ese QR te pide iniciar sesión
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:4b078f9b-b0de-562f-ac41-a7960e072265
+DTSTAMP:20261104T120000Z
+DTSTART:20261114T230000Z
+DTEND:20261114T233000Z
+SUMMARY:Carrusel: Antes de entrar desde un QR: tres comprobaciones
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:ba70b49b-9a4e-5d63-a33f-e645a823133c
+DTSTAMP:20261104T120000Z
+DTSTART:20261117T230000Z
+DTEND:20261117T233000Z
+SUMMARY:Reel: El correo dice «tu jefe». La petición es pagar hoy
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:de77773d-e423-5ef3-8b00-4aefa624cae6
+DTSTAMP:20261104T120000Z
+DTSTART:20261119T230000Z
+DTEND:20261119T233000Z
+SUMMARY:Reel: Borraste la clave del archivo. ¿Y del historial?
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:1befaaad-35af-568b-bc69-f346206a57ba
+DTSTAMP:20261104T120000Z
+DTSTART:20261121T230000Z
+DTEND:20261121T233000Z
+SUMMARY:Carrusel: Compartiste una clave: cómo empezar a responder
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:309f2155-3f69-5390-91e8-3c4601eb7daa
+DTSTAMP:20261104T120000Z
+DTSTART:20261124T230000Z
+DTEND:20261124T233000Z
+SUMMARY:Reel: La web tiene candado. ¿Le das tus datos?
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:70021858-3b8d-5eb0-b6be-9e4426f7f69d
+DTSTAMP:20261104T120000Z
+DTSTART:20261126T230000Z
+DTEND:20261126T233000Z
+SUMMARY:Reel: «Entrega pendiente»: el mensaje que te pide pagar
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:deadbac9-4738-5b9f-8372-877c2b9504fd
+DTSTAMP:20261104T120000Z
+DTSTART:20261128T230000Z
+DTEND:20261128T233000Z
+SUMMARY:Carrusel: Antes de pagar desde un mensaje\, verifica esto
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+BEGIN:VEVENT
+UID:320b8830-cc7d-543e-98c6-f059b0d4513d
+DTSTAMP:20261104T120000Z
+DTSTART:20261201T230000Z
+DTEND:20261201T233000Z
+SUMMARY:Reel: ¿Qué archivo del trabajo acabas de pegar en una IA?
+DESCRIPTION:Plan editorial. Confirmar estado en Meta. Hora 19:00 RD. Historia a las 19:15 RD.
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,69 @@
+{
+  "alerta": {
+    "es_relevante": true,
+    "motivo_descarte": "",
+    "tipo_noticia": "incidente",
+    "enfoque": "informativo",
+    "severidad": "high",
+    "estado_explotacion": "desconocido",
+    "temporalidad": "historica",
+    "evidencia_explotacion": "",
+    "evidencia_temporal": "Reports about the incident emerged on November 2, initially from blockchain fraud investigator ZachXBT, who warned of a large-scale unauthorized withdrawal from multiple centralized exchange accounts occurring a day earlier.",
+    "evidencia_identidad": [],
+    "cves": [],
+    "nombre_vulnerabilidad": "",
+    "boletin_proveedor": "",
+    "portada_titulo": "Incidente en Crédit Mutuel Arkéa: ¿Qué ocurrió?",
+    "resumen_hallazgo": "El banco francés sufrió un ataque sofisticado a través de un proveedor de servicios externo.",
+    "nota_vigencia": "El incidente fue reportado inicialmente el 2 de noviembre y está bajo control según la entidad.",
+    "hecho_documentado": "Atacantes accedieron a la red del banco mediante un proveedor y realizaron transacciones fraudulentas usando cuentas propias de la institución.",
+    "a_quien_concierne": "Clientes de Crédit Mutuel Arkéa y usuarios de servicios financieros que deben estar atentos ante posibles intentos de phishing tras la noticia.",
+    "detalle_analisis": "El banco informó que el acceso ocurrió a través de la plataforma de un proveedor de servicios. La entidad confirmó que no se afectaron activos de clientes, aunque advirtió sobre un mayor riesgo de phishing.",
+    "lo_que_no_podemos_concluir": "No se ha confirmado la cifra exacta de fondos sustraídos ni la identidad de los atacantes.",
+    "audiencia": "general",
+    "acciones": [],
+    "caption": "Crédit Mutuel Arkéa confirmó un ataque sofisticado que permitió transacciones no autorizadas mediante un proveedor externo. ¿Sabes cómo protegerte ante posibles campañas de phishing que aprovechen este suceso?",
+    "hashtags": [
+      "#Ciberseguridad",
+      "#InfoSec",
+      "#CyberPulse",
+      "#Banca"
+    ],
+    "evidencias": [
+      "French cooperative bank Crédit Mutuel Arkéa was targeted in a cyberattack that enabled fraudulent transactions of up to $133 million, forcing it to respond by suspending certain systems.",
+      "Crédit Mutuel Arkéa disclosed the incident on November 4, assuring customers that it “is now closed and under control” and that operations are gradually returning to normal.",
+      "In a separate FAQ page, the bank explained that the attacker reached its network directly through a service provider’s platform, but ruled out Fortuneo.",
+      "Arkéa ruled out human error at the bank and instead described the incident as a \"sophisticated attack.\""
+    ]
+  },
+  "meta": {
+    "fuente_nombre": "BleepingComputer",
+    "fuente_url": "https://www.bleepingcomputer.com/news/security/hackers-pull-off-133-million-french-bank-heist-via-service-provider/"
+  },
+  "slides": [
+    {
+      "type": "card_lo_esencial",
+      "title": "Incidente en Crédit Mutuel Arkéa: ¿Qué ocurrió?",
+      "description": "El banco francés sufrió un ataque sofisticado a través de un proveedor de servicios externo."
+    },
+    {
+      "type": "card_te_afecta",
+      "title": "A quién le concierne",
+      "description": "Atacantes accedieron a la red del banco mediante un proveedor y realizaron transacciones fraudulentas usando cuentas propias de la institución."
+    },
+    {
+      "type": "card_contexto",
+      "title": "Qué sabemos y qué no",
+      "description": "El banco informó que el acceso ocurrió a través de la plataforma de un proveedor de servicios. La entidad confirmó que no se afectaron activos de clientes, aunque advirtió sobre un mayor riesgo de phishing."
+    },
+    {
+      "type": "card_que_hacer",
+      "title": "Cómo seguir este caso",
+      "description": "Este resumen no incluye medidas de remediación verificadas.",
+      "summary": [
+        "Consulta las actualizaciones de la fuente original.",
+        "Comparte el caso conservando su contexto y sus límites."
+      ]
+    }
+  ]
+}

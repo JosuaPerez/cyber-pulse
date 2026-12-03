@@ -1,4 +1,5 @@
 import logging
+import argparse
 import json
 import time
 from enum import Enum
@@ -8,18 +9,21 @@ from google import genai
 
 from app import config
 from app.almacenamiento_r2 import subir_imagen_publica
-from app.analizador import ErrorAnalisis, NoticiaDescartada, analizar_noticia
+from app.analizador import (ErrorAnalisis, NoticiaDescartada, analizar_noticia,
+                            ServicioIATemporalmenteNoDisponible, RevisionEditorialRequerida)
 from app.alertas_v3 import validar_paquete_publicacion
 from app.historial_db import (
     actualizar_estado,
     inicializar_db,
     marcar_revision_manual,
+    posponer_por_servicio_ia,
     registrar_fallo,
     registrar_publicacion_ambigua,
 )
 from app.lector_rss import obtener_noticia_nueva
 from app.generador import cantidad_imagenes_esperada, generar_imagenes_carrusel
 from app.publicador_x import publicar_hilo_x
+from app.revision_local import guardar_revision
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,6 +66,21 @@ class CyberPulseBot:
             clave = noticia_rss.get("clave_historial", noticia_rss["title"])
             actualizar_estado(clave, "descartada", ultimo_error=str(exc))
             logger.info("Noticia descartada: %s", exc)
+            return None
+        except ServicioIATemporalmenteNoDisponible:
+            clave = noticia_rss.get("clave_historial", noticia_rss["title"])
+            guardada = posponer_por_servicio_ia(clave)
+            logger.warning(
+                "Gemini no pudo responder. No se publicó nada. %s",
+                "Noticia aplazada; --once termina aquí. El próximo ciclo podrá reintentar."
+                if guardada else "No se modificó la noticia: conserva su bloqueo o estado previo.",
+            )
+            return None
+        except RevisionEditorialRequerida as exc:
+            clave = noticia_rss.get("clave_historial", noticia_rss["title"])
+            actualizar_estado(clave, "fallida", ultimo_error=str(exc))
+            marcar_revision_manual(clave)
+            logger.error("Noticia bloqueada; requiere revisión, sin publicar: %s", exc)
             return None
         except ErrorAnalisis as exc:
             clave = noticia_rss.get("clave_historial", noticia_rss["title"])
@@ -179,8 +198,8 @@ class CyberPulseBot:
                 "clave_historial es obligatoria para publicar de forma reconciliable"
             )
 
-        if cantidad_esperada not in {4, 5}:
-            raise ValueError("La cantidad esperada debe ser 4 o 5")
+        if cantidad_esperada not in {3, 4, 5}:
+            raise ValueError("La cantidad esperada debe ser 3, 4 o 5")
         if len(rutas_imagenes) != cantidad_esperada:
             logger.error(
                 "Se requieren exactamente %d imagenes para publicar; se recibieron %d",
@@ -374,6 +393,7 @@ def procesar_una_noticia(bot):
         hilo_x = datos_procesados.get("hilo_x")
 
         if config.DRY_RUN:
+            guardar_revision(datos_procesados, rutas_carrusel, clave)
             logger.info("DRY_RUN activo. Meta del analisis: %s", meta)
             logger.info("DRY_RUN activo. Caption completo: %s", caption)
             if hilo_x:
@@ -492,4 +512,11 @@ def procesar_una_noticia(bot):
         raise
 
 if __name__ == "__main__":
-    ejecutar_modo_centinela()
+    parser = argparse.ArgumentParser(description="CyberPulse: ciclo de noticias y revisión")
+    parser.add_argument("--once", action="store_true", help="Procesar como máximo una noticia y salir")
+    args = parser.parse_args()
+    if args.once:
+        inicializar_db()
+        procesar_una_noticia(CyberPulseBot())
+    else:
+        ejecutar_modo_centinela()

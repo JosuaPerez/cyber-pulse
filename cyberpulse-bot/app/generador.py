@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 from app import config
 from app.editorial_alertas import EditorialAlerta
 from app.alertas_v3 import AnalisisAlerta
+from app.noticias_contexto import plan_contexto, slides_contexto
 
 def visual_apoyo_validado(meta):
     """Acepta datos explícitos revisados; no deduce versiones del título."""
@@ -60,7 +61,8 @@ def parametros_variante_alerta(meta, variante):
         "cves": json.dumps(meta.get("cves", []), ensure_ascii=False),
         **({"preparedOn": datetime.now(timezone.utc).strftime("%d/%m/%Y"),
             "sourceDate": meta.get("fecha_fuente", ""),
-            "editorialData": json.dumps(meta.get("editorial", {}), ensure_ascii=False),
+            "editorialData": json.dumps({**meta.get("editorial", {}), **({"distribucion_contexto": plan_contexto(meta["editorial"])}
+                if meta.get("enfoque") == "informativo" and 'impacto_declarado' in meta.get('editorial', {}) else {})}, ensure_ascii=False),
             "supportVisual": json.dumps(visual_apoyo_validado(meta))} if variante == "clara" else {}),
     }
 
@@ -68,6 +70,8 @@ def parametros_variante_alerta(meta, variante):
 def cantidad_imagenes_esperada(meta, variante=None):
     seleccion = config.ALERTAS_VARIANTE if variante is None else variante
     params = parametros_variante_alerta(meta, seleccion)
+    if meta.get('enfoque') == 'informativo' and 'impacto_declarado' in meta.get('editorial', {}):
+        return len(slides_contexto(meta['editorial']))
     return 4 if params.get("alertVariant") == "clara" else 5
 
 
@@ -76,13 +80,21 @@ def construir_alerta_clara(datos):
     shared = {"familia": "alerta", "level": datos.get("meta", {}).get("severidad", "medium")}
     if datos.get("meta", {}).get("editorial_version") == 3:
         e = AnalisisAlerta.model_validate(datos["alerta"])
+        if e.enfoque == 'informativo' and 'impacto_declarado' in datos['alerta']:
+            return [{**shared, **slide} for slide in slides_contexto(datos['alerta'])]
         roles = {"para_ti": "Para ti", "para_ti_admin": "Si administras el sistema", "para_equipos_ti": "Equipos de TI"}
+        cierre = ({**shared, "type": "card_que_hacer", "title": "Cómo seguir este caso",
+                   "description": "Este resumen no incluye medidas de remediación verificadas.",
+                   "summary": json.dumps(["Consulta las actualizaciones de la fuente original.",
+                                          "Comparte el caso conservando su contexto y sus límites."], ensure_ascii=False)}
+                  if e.enfoque == "informativo" else
+                  {**shared, "type": "card_que_hacer", "title": "Qué puedes hacer", "description": "Medidas según tu situación",
+                   "summary": json.dumps([f"{roles[a.rol]}: {a.texto}" for a in e.acciones], ensure_ascii=False)})
         return [
             {**shared, "type": "card_lo_esencial", "title": e.portada_titulo, "description": e.resumen_hallazgo},
             {**shared, "type": "card_te_afecta", "title": "A quién le concierne", "description": e.hecho_documentado},
             {**shared, "type": "card_contexto", "title": "Qué sabemos y qué no", "description": e.detalle_analisis},
-            {**shared, "type": "card_que_hacer", "title": "Qué puedes hacer", "description": "Medidas según tu situación",
-             "summary": json.dumps([f"{roles[a.rol]}: {a.texto}" for a in e.acciones], ensure_ascii=False)},
+            cierre,
         ]
     editorial = datos.get("meta", {}).get("editorial")
     if editorial:

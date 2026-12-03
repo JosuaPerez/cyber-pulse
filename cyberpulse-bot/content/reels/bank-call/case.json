@@ -1,0 +1,27 @@
+{
+  "total": 30,
+  "narration": [
+    {"a":0,"b":5,"text":"Te llaman del banco y saben tu nombre. Eso no demuestra quién llama."},
+    {"a":5,"b":10,"text":"Dicen que hay un cargo extraño. Para cancelarlo, te piden el código que acaba de llegar."},
+    {"a":10,"b":15,"text":"No lo compartas. Saber tus datos no prueba que sean tu banco."},
+    {"a":15,"b":22,"text":"Cuelga. Abre la app oficial por tu cuenta, o llama al número del reverso de tu tarjeta."},
+    {"a":22,"b":30,"text":"Verifica la alerta por ese canal. ¿Te han pedido un código por teléfono? Comparte esto con quien lo necesite."}
+  ],
+  "scenes": [
+    {"a":0,"b":5,"label":"LA LLAMADA","title":"SABEN TU NOMBRE.","accent":"¿Y QUÉ?","bubble":"Hola, Alex. Llamamos de tu banco.","small":"Saber un dato no acredita identidad."},
+    {"a":5,"b":10,"label":"LA PETICIÓN","title":"UN CARGO EXTRAÑO.","accent":"Y UNA PETICIÓN.","bubble":"Para cancelarlo, dime el código del SMS.","small":"Ejemplo de una llamada sospechosa."},
+    {"a":10,"b":15,"label":"EL GIRO","title":"TU CÓDIGO", "accent":"NO SE DICTA.","bubble":"Código de acceso: • • • • • •", "small":"En una llamada inesperada, no lo compartas."},
+    {"a":15,"b":22,"label":"TÚ TOMAS EL CONTROL","title":"CUELGA.","accent":"CONTACTA TÚ.","bubble":"App oficial o número del reverso de tu tarjeta.","small":"No uses el número que te dé quien llama."},
+    {"a":22,"b":30,"label":"LA REGLA","title":"VERIFICA POR", "accent":"OTRO CANAL.","bubble":"¿Te han pedido un código por teléfono?", "small":"Compártelo con quien lo necesite."}
+  ],
+  "carousel":[
+    {"label":"GUÍA PARA GUARDAR · 01/04","title":"TE LLAMAN", "accent":"DEL «BANCO».","body":"Tres pasos antes de compartir cualquier dato.","note":"Saber tu nombre no demuestra quién llama."},
+    {"label":"CORTA LA PRESIÓN · 02/04","title":"NO DICTES", "accent":"EL CÓDIGO.","body":"Si te lo piden en una llamada inesperada, detente y cuelga.","note":"No continúes por la urgencia que te transmiten."},
+    {"label":"CAMBIA DE CANAL · 03/04","title":"EL CONTACTO", "accent":"LO ELIGES TÚ.","body":"Abre la app oficial por tu cuenta o llama al número del reverso de tu tarjeta.","note":"No uses el número que te proporcione quien llama."},
+    {"label":"COMPRUEBA Y ACTÚA · 04/04","title":"¿YA DISTE", "accent":"ALGÚN DATO?", "body":"Contacta al banco de inmediato por su canal oficial. Explica qué compartiste y pide ayuda para proteger la cuenta.","note":"Guarda esta guía para tener los pasos a mano."}
+  ],
+  "stories":[
+    {"label":"SITUACIÓN FICTICIA","title":"SABEN TU NOMBRE.","accent":"¿LES CREES?","body":"Eso no demuestra quién llama. Mira el reel de CyberPulse sobre llamadas del supuesto banco.","note":"Sin números reales ni enlaces operativos."},
+    {"label":"UNA REGLA PARA RECORDAR","title":"CUELGA.","accent":"CONTACTA TÚ.","body":"Usa la app oficial o el número del reverso de tu tarjeta. No el que te dé quien llama.","note":"Consulta la guía de CyberPulse y compártela."}
+  ]
+}
