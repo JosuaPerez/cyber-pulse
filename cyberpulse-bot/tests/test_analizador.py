@@ -71,6 +71,26 @@ class ClienteFalso:
         return SimpleNamespace(text=r)
 
 
+@pytest.mark.parametrize("codigo", [429, 500, 502, 503, 504])
+def test_indisponibilidad_no_se_confunde_con_rechazo_editorial(codigo, monkeypatch):
+    monkeypatch.setattr(analizador, "obtener_texto_fuente", lambda n: TEXTO_FUENTE)
+    error = RuntimeError("no registrar cuerpo del proveedor")
+    error.code = codigo
+    cliente = ClienteFalso([error, error, error])
+    with pytest.raises(analizador.ServicioIATemporalmenteNoDisponible):
+        analizar_noticia(cliente, NOTICIA)
+    assert len(cliente.llamadas) == 3
+
+
+def test_error_de_configuracion_no_se_aplaza_como_temporal(monkeypatch):
+    monkeypatch.setattr(analizador, "obtener_texto_fuente", lambda n: TEXTO_FUENTE)
+    error = RuntimeError("no registrar clave")
+    error.code = 403
+    with pytest.raises(ErrorAnalisis) as exc:
+        analizar_noticia(ClienteFalso([error, error, error]), NOTICIA)
+    assert not isinstance(exc.value, analizador.ServicioIATemporalmenteNoDisponible)
+
+
 @pytest.fixture(autouse=True)
 def sin_red_ni_esperas(monkeypatch):
     monkeypatch.setattr(analizador, "obtener_texto_fuente", lambda noticia: TEXTO_FUENTE)

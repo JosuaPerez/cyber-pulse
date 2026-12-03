@@ -7,6 +7,18 @@ from app import bot_cyberpulse
 from app.bot_cyberpulse import CyberPulseBot, ResultadoPublicacion
 
 
+def test_gemini_temporal_se_aplaza_sin_contar_fallo_editorial(monkeypatch):
+    bot = SimpleNamespace(gemini_client=None)
+    aplazadas = []
+    def fallo(*args, **kwargs):
+        raise bot_cyberpulse.ServicioIATemporalmenteNoDisponible("503")
+    monkeypatch.setattr(bot_cyberpulse, "analizar_noticia", fallo)
+    monkeypatch.setattr(bot_cyberpulse, "posponer_por_servicio_ia", lambda clave: aplazadas.append(clave) or True)
+    monkeypatch.setattr(bot_cyberpulse, "registrar_fallo", lambda *a: pytest.fail("No es fallo editorial"))
+    assert CyberPulseBot.analizar_noticia_con_ia(bot, {"title": "Noticia", "clave_historial": "clave"}) is None
+    assert aplazadas == ["clave"]
+
+
 def _datos_validos():
     from app.alertas_v3 import AnalisisAlerta, a_datos_publicacion
     from test_esquema_alerta import valido
@@ -248,7 +260,7 @@ def test_plan_de_imagenes_incompleto_no_sube_archivos(monkeypatch, esperadas, re
 def test_no_admite_una_cantidad_arbitraria_para_publicar():
     bot = _bot_meta(SesionMeta([]))
     with pytest.raises(ValueError, match="cantidad esperada"):
-        bot.publicar_carrusel_local([], "Texto", clave_historial="test", cantidad_esperada=3)
+        bot.publicar_carrusel_local([], "Texto", clave_historial="test", cantidad_esperada=2)
 
 
 @pytest.mark.parametrize("cantidad", [3, 4, 5])

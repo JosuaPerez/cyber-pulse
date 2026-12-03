@@ -1,0 +1,10 @@
+{
+  "total": 33.0,
+  "narration": [
+    {"a": 0, "b": 5, "text": "Te llama tu banco. Sabe tu nombre. O eso parece."},
+    {"a": 5, "b": 13.4, "text": "Hola, Alex. Detectamos un cargo de ochocientos cuarenta y dos dólares. Para cancelarlo, dime el código que te acaba de llegar. Es urgente."},
+    {"a": 13.4, "b": 20, "text": "Tu código no se dicta. Es la llave de tu cuenta. Saber tu nombre no prueba quién llama."},
+    {"a": 20, "b": 27, "text": "Cuelga. Contacta tú. Abre la app oficial o llama al número del reverso de tu tarjeta."},
+    {"a": 27, "b": 33, "text": "No des el código. Cuelga. Llama tú. Envíalo a quien lo necesite. ¿Te han llamado así?"}
+  ]
+}

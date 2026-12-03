@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Space;src:url(data:font/woff2;base64,__FONT__)}
+*{box-sizing:border-box}
+body{margin:0;width:1080px;height:1920px;background:radial-gradient(ellipse at 38% 47%,#113244,#07111c 70%);color:#eefaff;font-family:Space,Arial,sans-serif}
+body::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 59px,#9ceafa0a 59px 60px),repeating-linear-gradient(90deg,transparent 0 59px,#9ceafa0a 59px 60px);pointer-events:none}
+main{position:absolute;inset:282px 78px auto;max-height:1160px}
+header{display:flex;justify-content:space-between;align-items:center;font-size:32px;font-weight:bold}
+header span,.eyebrow{color:#68e7f0}
+.eyebrow{font-size:26px;letter-spacing:.12em;margin:32px 0 12px}
+h1{font-size:84px;line-height:.98;letter-spacing:-.055em;margin:0;max-width:920px}
+em{font-style:normal;color:#ffc252}
+#visual{height:383px;margin:37px 0 25px;padding:34px;border:2px solid #437481;border-radius:30px;background:#0b2031;display:flex;flex-direction:column;justify-content:center;gap:20px}
+.tile{display:flex;align-items:center;gap:22px;border:2px solid #518697;border-radius:18px;padding:18px 23px;font-size:38px;line-height:1.1;background:#102e40}
+.tile b{color:#68e7f0}
+.warn{border-color:#ffc252}.warn b{color:#ffc252}
+.arrow{font-size:30px;text-align:center;color:#b5d6e6;line-height:1}
+#subtitle{margin:0;min-height:128px;font-size:38px;line-height:1.22;color:#e4f1f7}
+footer{margin-top:22px;border-top:3px solid #396174;padding-top:17px;display:flex;justify-content:space-between;font-size:23px;color:#b5d6e6}
+</style>
+<main>
+ <header>⌁ CyberPulse <span>APPSEC · 01</span></header>
+ <p class="eyebrow" id="label"></p>
+ <h1 id="title"></h1>
+ <div id="visual"></div>
+ <p id="subtitle"></p>
+ <footer><span>@cyberpulse89</span><span id="step"></span></footer>
+</main>
+<script>
+const cues=__CUES__;
+const scenes=[
+ ["EJEMPLO FICTICIO","¿UNA BÚSQUEDA CAMBIA <em>LA CONSULTA?</em>",[['TIENDA FICTICIA','Catálogo de productos'],['BUSCAR','Cuaderno azul']]],
+ ["CÓMO SE CONSTRUYE","LA APP MEZCLA <em>DATOS E INSTRUCCIONES.</em>",[['ENTRADA','Dato de búsqueda'],['MEZCLA','El dato entra en el texto SQL',true]]],
+ ["INYECCIÓN SQL","LA CONSULTA <em>PUEDE CAMBIAR.</em>",[['PREVISTO','Productos del catálogo'],['POSIBLE','Datos fuera del resultado previsto',true]]],
+ ["DEFENSA","USA CONSULTAS <em>PARAMETRIZADAS.</em>",[['ESTRUCTURA','Consulta fija'],['VALOR','Dato de búsqueda por separado']]],
+ ["REVISIÓN DE CÓDIGO","REVISA CÓMO <em>CONSTRUYES SQL.</em>",[['COMPRUEBA','¿El valor viaja como parámetro?']]]
+];
+let current=-1;
+window.render=t=>{
+ const i=cues.narration.findLastIndex(line=>t>=line.a);
+ const [label,title,tiles]=scenes[i];
+ if(i!==current){
+  document.querySelector('#label').textContent=label;
+  document.querySelector('#title').innerHTML=title;
+  document.querySelector('#visual').innerHTML=tiles.map(([key,value,warn])=>'<div class="tile '+(warn?'warn':'')+'"><b>'+key+'</b><span>'+value+'</span></div>').join(i===1?'<div class="arrow">↓</div>':'');
+  document.querySelector('#subtitle').textContent=cues.narration[i].text;
+  document.querySelector('#step').textContent=(i+1)+' / '+scenes.length;
+  current=i;
+ }
+ document.querySelectorAll('.tile').forEach((tile,j)=>{
+  const elapsed=Math.max(0,t-cues.narration[i].a-j*.16);
+  const p=1-Math.pow(1-Math.min(1,elapsed/.36),3);
+  tile.style.transform='translateX('+((1-p)*24)+'px)';
+  tile.style.opacity=.45+.55*p;
+ });
+};
+document.fonts.ready.then(()=>{render(0);window.READY=true});
+</script>
+</html>

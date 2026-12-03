@@ -21,6 +21,32 @@ def test_respaldo_hotfix_y_negacion_por_oracion(texto, cita, esperado):
     assert respaldo_accion(texto, cita) is esperado
 
 
+@pytest.mark.parametrize("texto,cita,esperado", [
+    ("Bloquea el acceso web a /wp-content/upgrade/ antes de actualizar.",
+     "The researcher advises blocking web access to the site's wp-content/upgrade folder before updating.", True),
+    ("Bloquea el acceso web a /wp-content/upgrade/.",
+     "Block Web Access to wp-content/upgrade/", True),
+    ("Bloquea el acceso web a /wp-content/uploads/.",
+     "Block Web Access to wp-content/upgrade/", False),
+    ("Bloquea el acceso web a /wp-content/upgrade/.",
+     "Block Web Access to wp-content/upgrade/other/", False),
+    ("Bloquea el acceso web a /wp-content/upgrade/.",
+     "Administrators should update WordPress. Attackers access wp-content/upgrade/.", False),
+    ("Bloquea el acceso web a /wp-content/upgrade/.",
+     "Do not block web access to wp-content/upgrade/.", False),
+    ("Actualiza manualmente fuera de la raíz web.",
+     "Update WordPress Manually Outside the Web Root", True),
+    ("Realiza una actualización manual fuera de la raíz web si es posible.",
+     "The other safe route, he says, is a manual update done outside the web root, the folder the web server serves.", True),
+    ("Actualiza manualmente fuera de la raíz web.",
+     "Administrators should update WordPress.", False),
+    ("Actualiza manualmente fuera de la raíz web.",
+     "Do not update WordPress manually outside the web root.", False),
+])
+def test_medidas_de_actualizacion_con_control_y_ruta_correctos(texto, cita, esperado):
+    assert respaldo_accion(texto, cita) is esperado
+
+
 @pytest.mark.parametrize("periodo", ["historica", "vigencia_no_confirmada"])
 def test_caption_libre_no_contradice_temporalidad(periodo):
     e = ficha(temporalidad=periodo, caption="La campaña está siendo utilizada ahora para infectarte. ¿Estás listo?")

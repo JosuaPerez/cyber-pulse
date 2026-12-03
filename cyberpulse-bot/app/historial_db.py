@@ -1,9 +1,12 @@
 import json
+import logging
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app import config
+
+logger = logging.getLogger(__name__)
 
 ESTADOS_VALIDOS = {
     "detectada",
@@ -227,6 +230,31 @@ def registrar_fallo(
             ),
         )
     return requiere_revision
+
+
+def posponer_por_servicio_ia(clave_historial, db_path=None, *, ahora=None) -> bool:
+    """Aplaza un análisis sin gastar intentos ni desbloquear publicaciones ambiguas."""
+    try:
+        inicializar_db(db_path)
+        ahora = ahora or datetime.now(timezone.utc)
+        proximo = _timestamp_sql(ahora + timedelta(seconds=max(900, config.REINTENTO_BASE_SEGUNDOS)))
+        with _conectar(db_path) as conexion:
+            cursor = conexion.execute(
+                """UPDATE publicaciones
+                SET estado = 'fallida', ultimo_error = 'Servicio IA temporalmente no disponible',
+                    proximo_reintento_en = ?, reserva_hasta = NULL,
+                    actualizado_en = CURRENT_TIMESTAMP
+                WHERE clave_historial = ? AND estado IN ('detectada', 'fallida')
+                  AND requiere_revision = 0 AND meta_post_id IS NULL
+                  AND meta_creation_id IS NULL AND meta_publicacion_pendiente = 0""",
+                (proximo, clave_historial),
+            )
+        if cursor.rowcount:
+            logger.warning("Noticia pendiente por indisponibilidad de IA; próximo intento desde %s UTC", proximo)
+        return cursor.rowcount == 1
+    except Exception:
+        logger.exception("No se pudo guardar el reintento pendiente de IA")
+        raise
 
 
 def marcar_revision_manual(clave_historial, db_path=None) -> None:
