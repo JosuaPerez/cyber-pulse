@@ -2,17 +2,11 @@ import feedparser
 import logging
 
 from app import config
+from app.fuentes import FEEDS_RSS
 from app.historial_db import registrar_deteccion, reservar_publicacion, ya_procesada
 from app.http_seguro import DescargaFallida, DescargaRechazada, descargar_bytes
 
-# Agregamos los sitios web más relevantes del sector
-FUENTES_RSS = [
-    "https://feeds.feedburner.com/TheHackersNews",
-    "https://www.bleepingcomputer.com/feed/",
-    "https://krebsonsecurity.com/feed/",
-    "https://www.darkreading.com/rss.xml",
-    "https://www.securityweek.com/feed/"
-]
+FUENTES_RSS = list(FEEDS_RSS)
 HEADERS_RSS = {
     "User-Agent": "Mozilla/5.0 (compatible; CyberPulseBot/1.0)",
     "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.1",

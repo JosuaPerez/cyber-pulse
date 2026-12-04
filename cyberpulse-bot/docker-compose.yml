@@ -39,6 +39,9 @@ services:
       - cyberpulse_net
     restart: unless-stopped
     init: true
+    # docker stop envía SIGTERM: el bot termina el ciclo en curso (sondeo de Meta
+    # incluido, hasta META_POLL_TIMEOUT) antes de salir. 10 s no bastan.
+    stop_grace_period: 3m
     security_opt:
       - no-new-privileges:true
 

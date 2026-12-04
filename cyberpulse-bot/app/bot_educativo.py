@@ -8,7 +8,6 @@ from app.generador import generar_imagenes_carrusel
 from app.historial_db import marcar_tema_usado, tema_ya_usado
 from app.temas_educativos import TEMAS_EDUCATIVOS
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("cyberpulse.bot_educativo")
 
 
@@ -48,8 +47,8 @@ def ejecutar() -> None:
     log.info("Generando tema educativo: %s", tema["id"])
     cliente = genai.Client(api_key=config.GEMINI_API_KEY)
     datos = analizar_tema_educativo(cliente, tema, modelo=config.GEMINI_MODEL)
-    config.IMAGENES_DIR = config.IMAGENES_DIR / "educativo" / tema["id"]
-    rutas = generar_imagenes_carrusel(datos)
+    # Carpeta propia sin mutar config.IMAGENES_DIR (estado global compartido).
+    rutas = generar_imagenes_carrusel(datos, destino=config.IMAGENES_DIR / "educativo" / tema["id"])
     if len(rutas) != 5:
         raise RuntimeError(f"Se esperaban 5 imágenes, se generaron {len(rutas)}")
     escribir_post_pendiente(datos)
@@ -58,4 +57,5 @@ def ejecutar() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     ejecutar()

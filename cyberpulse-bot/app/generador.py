@@ -1,13 +1,40 @@
-import urllib.parse
+import hashlib
 import json
+import logging
 import re
+import shutil
+import urllib.parse
 from datetime import datetime, timezone
+from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 from app import config
 from app.editorial_alertas import EditorialAlerta
 from app.alertas_v3 import AnalisisAlerta
 from app.noticias_contexto import plan_contexto, slides_contexto
+
+logger = logging.getLogger(__name__)
+CARPETA_EJECUCIONES = "ejecuciones"
+
+
+def preparar_carpeta_ejecucion(clave: str, *, base: Path | None = None,
+                               conservar: int | None = None) -> Path:
+    """Crea una carpeta única por ejecución para que un render no pise al anterior.
+
+    Conserva solo las `conservar` carpetas más recientes (EJECUCIONES_CONSERVADAS).
+    """
+    raiz = (base or config.IMAGENES_DIR) / CARPETA_EJECUCIONES
+    conservar = config.EJECUCIONES_CONSERVADAS if conservar is None else conservar
+    sello = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    huella = hashlib.sha256(clave.encode("utf-8")).hexdigest()[:10]
+    carpeta = raiz / f"{sello}-{huella}"
+    carpeta.mkdir(parents=True, exist_ok=False)
+    anteriores = sorted((p for p in raiz.iterdir() if p.is_dir() and p != carpeta),
+                        key=lambda p: p.name)
+    for vieja in anteriores[:max(0, len(anteriores) - (conservar - 1))]:
+        shutil.rmtree(vieja, ignore_errors=True)
+    return carpeta
 
 def visual_apoyo_validado(meta):
     """Acepta datos explícitos revisados; no deduce versiones del título."""
@@ -122,11 +149,15 @@ def construir_alerta_clara(datos):
     ]
 
 
-def generar_imagenes_carrusel(datos_ia, *, variante_alerta=None):
-    """Mapea el análisis a cuatro alertas claras o cinco slides del formato previo."""
+def generar_imagenes_carrusel(datos_ia, *, variante_alerta=None, destino=None):
+    """Mapea el análisis a cuatro alertas claras o cinco slides del formato previo.
+
+    `destino` es la carpeta de salida; por defecto, config.IMAGENES_DIR.
+    """
     variante = config.ALERTAS_VARIANTE if variante_alerta is None else variante_alerta
     parametros_variante = parametros_variante_alerta(datos_ia.get("meta", {}), variante)
-    config.IMAGENES_DIR.mkdir(parents=True, exist_ok=True)
+    carpeta = Path(destino) if destino is not None else config.IMAGENES_DIR
+    carpeta.mkdir(parents=True, exist_ok=True)
     base_url = f"{config.TEMPLATES_BASE_URL}/"
     archivos_generados = []
     meta = datos_ia.get("meta", {})
@@ -349,16 +380,10 @@ def generar_imagenes_carrusel(datos_ia, *, variante_alerta=None):
                 if overflow:
                     raise ValueError(f"La variante {variante} desborda en la diapositiva {idx + 1}")
             
-            # AQUÍ ESTÁ LA MAGIA: Guardamos la ruta completa en la variable
-            ruta_completa = config.IMAGENES_DIR / f"slide_{idx + 1}.png"
-            
-            # Usamos la variable para guardar la foto
+            ruta_completa = carpeta / f"slide_{idx + 1}.png"
             page.screenshot(path=ruta_completa, full_page=not bool(parametros_variante))
-            
-            # Usamos LA MISMA variable para la lista que irá a Twitter
             archivos_generados.append(ruta_completa)
-            
-            print(f"📸 Renderizada exitosamente: {ruta_completa} (Tipo: {slide_config['type']})")
+            logger.info("Slide renderizada: %s (tipo %s)", ruta_completa, slide_config["type"])
 
         browser.close()
 
