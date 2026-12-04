@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.historial_db import (
     actualizar_estado,
+    extender_reserva,
     inicializar_db,
     marcar_tema_usado,
     marcar_revision_manual,
@@ -212,6 +213,24 @@ def test_reserva_atomica_impide_procesamiento_duplicado(tmp_path):
         ahora=ahora + timedelta(seconds=61),
         reserva_segundos=60,
     )
+
+
+def test_extender_reserva_mantiene_la_noticia_fuera_del_selector(tmp_path):
+    db_path = tmp_path / "historial.sqlite3"
+    ahora = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
+    registrar_deteccion("esperando-borrador", "Noticia", db_path)
+    assert reservar_publicacion("esperando-borrador", db_path, ahora=ahora, reserva_segundos=60)
+
+    assert extender_reserva("esperando-borrador", 3600, db_path, ahora=ahora)
+    assert not reservar_publicacion(
+        "esperando-borrador", db_path, ahora=ahora + timedelta(seconds=61), reserva_segundos=60
+    )
+    assert reservar_publicacion(
+        "esperando-borrador", db_path, ahora=ahora + timedelta(seconds=3601), reserva_segundos=60
+    )
+
+    marcar_revision_manual("esperando-borrador", db_path)
+    assert not extender_reserva("esperando-borrador", 3600, db_path, ahora=ahora)
 
 
 def test_fallo_aplica_backoff_y_termina_en_revision_manual(tmp_path):

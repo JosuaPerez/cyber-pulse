@@ -24,7 +24,8 @@ RSS
 - `cyberpulse-bot/app/lector_rss.py`: descarga fuentes y registra candidatos.
 - `cyberpulse-bot/app/meta_graph.py`: errores tipados de la Graph API y vigilancia del token.
 - `cyberpulse-bot/app/http_seguro.py`: restringe destinos, redirecciones y tamaño de descargas.
-- `cyberpulse-bot/app/analizador.py`: genera y valida el contenido de alertas.
+- `cyberpulse-bot/app/analizador.py`: genera y valida el contenido de alertas. `validar_respuesta` aplica las mismas reglas a cualquier redactor.
+- `cyberpulse-bot/app/borradores.py`: cola en archivos para que Claude Code redacte los análisis (`IA_PROVEEDOR=claude_code`). Consulta [borradores con Claude Code](docs/borradores-claude-code.md).
 - `cyberpulse-bot/app/analizador_educativo.py`: genera contenido educativo.
 - `cyberpulse-bot/app/esquemas.py`: contrato Pydantic de la salida de IA.
 - `cyberpulse-bot/app/generador.py`: renderiza las slides con Playwright.

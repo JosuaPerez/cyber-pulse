@@ -9,7 +9,7 @@ from enum import Enum
 import requests
 from google import genai
 
-from app import config
+from app import borradores, config
 from app.almacenamiento_r2 import subir_imagen_publica
 from app.analizador import (ErrorAnalisis, NoticiaDescartada, analizar_noticia,
                             ServicioIATemporalmenteNoDisponible, RevisionEditorialRequerida)
@@ -53,7 +53,8 @@ class CyberPulseBot:
         self.meta_base_url = (
             f"https://graph.facebook.com/{config.META_GRAPH_VERSION}"
         )
-        self.gemini_client = genai.Client(api_key=config.GEMINI_API_KEY)
+        self.gemini_client = (genai.Client(api_key=config.GEMINI_API_KEY)
+                              if config.IA_PROVEEDOR == "gemini" else None)
         self.session = requests.Session()
         if self.access_token:
             self.session.headers.update(
@@ -408,6 +409,28 @@ def ejecutar_modo_centinela():
     logger.info("Centinela detenido de forma ordenada")
 
 
+def siguiente_de_cola():
+    """Modo claude_code: abre solicitudes y devuelve (noticia, datos) del primer borrador válido."""
+    cola = borradores.rutas()
+    for ident in borradores.expirar_solicitudes(cola):
+        logger.warning("Solicitud de borrador %s expirada sin respuesta", ident)
+    try:
+        creadas = borradores.preparar_solicitudes(cola)
+        if creadas:
+            logger.info("Solicitudes nuevas para Claude Code: %s",
+                        ", ".join(s["id"] for s in creadas))
+    except Exception:
+        # Un fallo de RSS no debe impedir publicar un borrador ya validado.
+        logger.exception("No se pudieron preparar solicitudes nuevas")
+
+    resultado = borradores.siguiente_borrador_valido(cola)
+    if resultado is None:
+        logger.info("Sin borradores validados pendientes")
+        return None, None
+    logger.info("Borrador %s validado: %s", resultado.id, resultado.noticia.get("title"))
+    return resultado.noticia, resultado.datos
+
+
 def procesar_una_noticia(bot):
     """Procesa como maximo una noticia y deja el estado en el historial si publica."""
     noticia = None
@@ -416,14 +439,19 @@ def procesar_una_noticia(bot):
     # equivocada como publicada.
     bot.ultimo_meta_post_id = None
     try:
-        noticia = obtener_noticia_nueva()
-        if not noticia:
-            logger.info("Sin amenazas nuevas")
-            return
+        if config.IA_PROVEEDOR == "claude_code":
+            noticia, datos_procesados = siguiente_de_cola()
+            if not noticia:
+                return
+        else:
+            noticia = obtener_noticia_nueva()
+            if not noticia:
+                logger.info("Sin amenazas nuevas")
+                return
 
-        datos_procesados = bot.analizar_noticia_con_ia(noticia)
-        if not datos_procesados:
-            return
+            datos_procesados = bot.analizar_noticia_con_ia(noticia)
+            if not datos_procesados:
+                return
 
         validar_paquete_publicacion(datos_procesados)
 
