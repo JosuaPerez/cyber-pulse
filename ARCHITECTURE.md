@@ -20,7 +20,9 @@ RSS
 
 ## Componentes
 
+- `cyberpulse-bot/app/fuentes.py`: registro único de fuentes (feeds, nombres visibles y allowlist HTTP).
 - `cyberpulse-bot/app/lector_rss.py`: descarga fuentes y registra candidatos.
+- `cyberpulse-bot/app/meta_graph.py`: errores tipados de la Graph API y vigilancia del token.
 - `cyberpulse-bot/app/http_seguro.py`: restringe destinos, redirecciones y tamaño de descargas.
 - `cyberpulse-bot/app/analizador.py`: genera y valida el contenido de alertas.
 - `cyberpulse-bot/app/analizador_educativo.py`: genera contenido educativo.

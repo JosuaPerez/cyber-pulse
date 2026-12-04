@@ -7,18 +7,10 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
+from app.fuentes import HOSTS_PERMITIDOS
 
-HOSTS_CYBERPULSE = frozenset(
-    {
-        "feeds.feedburner.com",
-        "thehackernews.com",
-        "bleepingcomputer.com",
-        "krebsonsecurity.com",
-        "darkreading.com",
-        "securityweek.com",
-        "sansec.io",
-    }
-)
+
+HOSTS_CYBERPULSE = HOSTS_PERMITIDOS
 CODIGOS_REDIRECCION = {301, 302, 303, 307, 308}
 
 

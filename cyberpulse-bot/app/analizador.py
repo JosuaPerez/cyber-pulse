@@ -7,7 +7,6 @@ reintenta con el motivo del rechazo; si no se corrige, no se publica.
 import html
 import json
 import logging
-import os
 import re
 import time
 from urllib.parse import urlparse
@@ -22,23 +21,17 @@ from app.alertas_v3 import (AnalisisAlerta, construir_prompt, resolver_evidencia
 from app.editorial_alertas import fragmentos_fuente
 from app.trazabilidad_noticias import errores_trazabilidad
 from app.fechas_noticias import preparar_fechas, normalizar_fechas_publicas, publicacion_html, fecha_publicacion_visible
+from app.fuentes import NOMBRES_FUENTE
 from app.http_seguro import descargar_bytes
 
 log = logging.getLogger("cyberpulse.analizador")
 
-MODELO = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+MODELO = app_config.GEMINI_MODEL
 MAX_INTENTOS = 3
 ESPERA_BASE_API = 10          # segundos; se duplica en cada fallo de red/API
 MAX_CHARS_FUENTE = 6000
 MARGEN_PROMPT = 0.85
 
-NOMBRES_FUENTE = {
-    "therecord.media": "The Record",
-    "sansec.io": "Sansec",
-    "thehackernews.com": "The Hacker News",
-    "bleepingcomputer.com": "BleepingComputer",
-    "krebsonsecurity.com": "Krebs on Security",
-}
 
 
 class NoticiaDescartada(Exception):

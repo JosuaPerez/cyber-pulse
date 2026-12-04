@@ -1,20 +1,20 @@
 """Generación de contenido educativo evergreen sin depender de fuentes RSS."""
 import json
 import logging
-import os
 import re
 import time
 
 from google.genai import types
 from pydantic import ValidationError
 
+from app import config as app_config
 from app.analizador import ErrorAnalisis, _resumir_errores
 from app.esquemas import AnalisisIA, a_formato_legacy
 from app.glosario import glosario_para_prompt
 
 log = logging.getLogger("cyberpulse.analizador_educativo")
 
-MODELO = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+MODELO = app_config.GEMINI_MODEL
 MAX_INTENTOS = 3
 ESPERA_BASE_API = 10
 MARGEN_PROMPT = 0.85

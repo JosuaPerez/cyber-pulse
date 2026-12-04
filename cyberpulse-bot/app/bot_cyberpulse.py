@@ -1,6 +1,8 @@
 import logging
 import argparse
 import json
+import signal
+import threading
 import time
 from enum import Enum
 
@@ -21,15 +23,21 @@ from app.historial_db import (
     registrar_publicacion_ambigua,
 )
 from app.lector_rss import obtener_noticia_nueva
-from app.generador import cantidad_imagenes_esperada, generar_imagenes_carrusel
+from app.generador import (cantidad_imagenes_esperada, generar_imagenes_carrusel,
+                           preparar_carpeta_ejecucion)
+from app.meta_graph import MetaError, leer_respuesta, registrar_estado_token
 from app.publicador_x import publicar_hilo_x
 from app.revision_local import guardar_revision
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
 logger = logging.getLogger(__name__)
+
+
+def configurar_logging():
+    """Solo en el punto de entrada: importar el módulo no debe reconfigurar el logging."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
 
 
 class ResultadoPublicacion(Enum):
@@ -93,11 +101,20 @@ class CyberPulseBot:
             return None
 
     def _respuesta_json(self, response, operacion):
+        """JSON de Meta o None; registra el código de error real (190, 4, 36003...)."""
         try:
-            response.raise_for_status()
-            return response.json()
-        except (requests.RequestException, ValueError) as exc:
-            logger.error("Error en respuesta de Meta durante %s: %s", operacion, exc)
+            return leer_respuesta(response)
+        except MetaError as exc:
+            if exc.token_invalido:
+                logger.critical(
+                    "Token de Meta inválido o caducado durante %s: %s. "
+                    "Renueva META_ACCESS_TOKEN; no se publicará nada hasta entonces.",
+                    operacion, exc.resumen(),
+                )
+            elif exc.limite_de_uso:
+                logger.error("Límite de uso de Meta durante %s: %s", operacion, exc.resumen())
+            else:
+                logger.error("Error en respuesta de Meta durante %s: %s", operacion, exc.resumen())
             return None
 
     def crear_item_carrusel(self, image_url):
@@ -132,6 +149,8 @@ class CyberPulseBot:
         """
         url = f"{self.meta_base_url}/{container_id}"
         inicio = time.monotonic()
+        espera = config.META_POLL_INTERVAL
+        espera_maxima = config.META_POLL_INTERVAL * 4
 
         while True:
             transcurrido = time.monotonic() - inicio
@@ -147,7 +166,9 @@ class CyberPulseBot:
                     timeout=config.HTTP_TIMEOUT,
                 )
             except requests.RequestException as exc:
-                logger.error("Error consultando estado del contenedor Meta: %s", exc)
+                # El mensaje de requests puede incluir la URL; solo se registra el tipo.
+                logger.error("Error de red consultando el contenedor Meta %s: %s",
+                             container_id, type(exc).__name__)
                 return False
 
             estado = self._respuesta_json(response, "consultar estado del contenedor")
@@ -155,10 +176,10 @@ class CyberPulseBot:
                 return False
 
             status_code = estado.get("status_code")
-            if status_code == "FINISHED":
+            if status_code in {"FINISHED", "PUBLISHED"}:
                 return True
-            if status_code == "ERROR":
-                logger.error("Meta marco el contenedor %s como ERROR", container_id)
+            if status_code in {"ERROR", "EXPIRED"}:
+                logger.error("Meta marco el contenedor %s como %s", container_id, status_code)
                 return False
 
             logger.info(
@@ -170,7 +191,8 @@ class CyberPulseBot:
                 config.META_POLL_TIMEOUT,
                 status_code,
             )
-            time.sleep(config.META_POLL_INTERVAL)
+            time.sleep(espera)
+            espera = min(espera * 2, espera_maxima)
 
         logger.error(
             "Timeout esperando el contenedor Meta %s tras %s segundos",
@@ -209,22 +231,21 @@ class CyberPulseBot:
             return ResultadoPublicacion.FALLIDA
 
         item_ids = []
-        for indice, ruta in enumerate(rutas_imagenes):
+        for indice, ruta in enumerate(rutas_imagenes, 1):
             url_publica = subir_imagen_publica(ruta)
-            if url_publica:
-                item_id = self.crear_item_carrusel(url_publica)
-                if item_id:
-                    item_ids.append(item_id)
-            if indice < len(rutas_imagenes) - 1:
-                time.sleep(config.META_POLL_INTERVAL)
-
-        if len(item_ids) != len(rutas_imagenes):
-            logger.error(
-                "No se publicara un carrusel incompleto: %d/%d items validos",
-                len(item_ids),
-                len(rutas_imagenes),
-            )
-            return ResultadoPublicacion.FALLIDA
+            item_id = self.crear_item_carrusel(url_publica) if url_publica else None
+            # Cada hijo debe estar FINISHED antes de ensamblar el carrusel; si no,
+            # Meta puede rechazar o dejar en ERROR el contenedor padre.
+            if not item_id or not self.esperar_contenedor_finalizado(item_id):
+                logger.error(
+                    "No se publicara un carrusel incompleto: fallo en la imagen %d/%d "
+                    "(items creados que Meta descartará al caducar: %s)",
+                    indice,
+                    len(rutas_imagenes),
+                    ", ".join(item_ids) or "ninguno",
+                )
+                return ResultadoPublicacion.FALLIDA
+            item_ids.append(item_id)
 
         logger.info("Ensamblando estructura del carrusel en Meta")
         url_carousel = f"{self.meta_base_url}/{self.ig_user_id}/media"
@@ -331,12 +352,43 @@ class CyberPulseBot:
 
         return ResultadoPublicacion.PUBLICADA
 
+INTERVALO_REVISION_TOKEN = 24 * 3600
+detener = threading.Event()
+
+
+def _solicitar_parada(signum, _frame):
+    """SIGTERM (docker stop) no interrumpe el ciclo: se termina y luego se sale."""
+    if not detener.is_set():
+        logger.warning(
+            "Señal %s recibida: se terminará el ciclo en curso y el centinela se detendrá.",
+            signal.Signals(signum).name,
+        )
+    detener.set()
+
+
+def instalar_manejador_parada():
+    signal.signal(signal.SIGTERM, _solicitar_parada)
+
+
+def comprobar_token(bot):
+    """Avisa en el log si el token caduca pronto. Solo aplica si se va a publicar."""
+    if config.DRY_RUN or not bot.access_token:
+        return None
+    return registrar_estado_token(bot.session)
+
+
 def ejecutar_modo_centinela():
     inicializar_db()
     bot = CyberPulseBot()
     logger.info("CyberPulse Centinela iniciado")
-    
-    while True:
+    ultima_revision_token = None
+
+    while not detener.is_set():
+        ahora = time.monotonic()
+        if (ultima_revision_token is None
+                or ahora - ultima_revision_token >= INTERVALO_REVISION_TOKEN):
+            comprobar_token(bot)
+            ultima_revision_token = ahora
         try:
             procesar_una_noticia(bot)
         except KeyboardInterrupt:
@@ -345,11 +397,15 @@ def ejecutar_modo_centinela():
         except Exception:
             logger.exception("Fallo no controlado al procesar una noticia")
 
+        if detener.is_set():
+            break
         logger.info(
             "Proximo escaneo en %s segundos",
             config.INTERVALO_CICLO_SEGUNDOS,
         )
-        time.sleep(config.INTERVALO_CICLO_SEGUNDOS)
+        detener.wait(config.INTERVALO_CICLO_SEGUNDOS)
+
+    logger.info("Centinela detenido de forma ordenada")
 
 
 def procesar_una_noticia(bot):
@@ -381,7 +437,9 @@ def procesar_una_noticia(bot):
         )
 
         logger.info("Generando carrusel")
-        rutas_carrusel = generar_imagenes_carrusel(datos_procesados)
+        rutas_carrusel = generar_imagenes_carrusel(
+            datos_procesados, destino=preparar_carpeta_ejecucion(clave)
+        )
         if not rutas_carrusel:
             raise RuntimeError("No se generaron imagenes para el carrusel")
         esperadas = cantidad_imagenes_esperada(meta)
@@ -515,8 +573,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CyberPulse: ciclo de noticias y revisión")
     parser.add_argument("--once", action="store_true", help="Procesar como máximo una noticia y salir")
     args = parser.parse_args()
+    configurar_logging()
+    instalar_manejador_parada()
     if args.once:
         inicializar_db()
-        procesar_una_noticia(CyberPulseBot())
+        bot = CyberPulseBot()
+        comprobar_token(bot)
+        procesar_una_noticia(bot)
     else:
         ejecutar_modo_centinela()

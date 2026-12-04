@@ -7,6 +7,11 @@ from app import bot_cyberpulse
 from app.bot_cyberpulse import CyberPulseBot, ResultadoPublicacion
 
 
+@pytest.fixture(autouse=True)
+def carpeta_ejecucion_temporal(monkeypatch, tmp_path):
+    # Ningún test debe crear carpetas de render en media/ real.
+    monkeypatch.setattr(bot_cyberpulse, "preparar_carpeta_ejecucion", lambda clave: tmp_path)
+
 def test_gemini_temporal_se_aplaza_sin_contar_fallo_editorial(monkeypatch):
     bot = SimpleNamespace(gemini_client=None)
     aplazadas = []
@@ -51,7 +56,7 @@ def test_nueva_noticia_no_hereda_meta_post_id_anterior(monkeypatch):
     monkeypatch.setattr(
         bot_cyberpulse,
         "generar_imagenes_carrusel",
-        lambda datos: (_ for _ in ()).throw(RuntimeError("fallo de render")),
+        lambda datos, **_: (_ for _ in ()).throw(RuntimeError("fallo de render")),
     )
 
     with pytest.raises(RuntimeError, match="fallo de render"):
@@ -277,7 +282,7 @@ def test_flujo_noticia_nueva_solo_publica_cuatro_imagenes(monkeypatch, cantidad)
     monkeypatch.setattr(bot_cyberpulse, "obtener_noticia_nueva", lambda: noticia)
     monkeypatch.setattr(bot_cyberpulse, "actualizar_estado", lambda *args, **kwargs: None)
     monkeypatch.setattr(bot_cyberpulse, "registrar_fallo", lambda *args: fallos.append(args))
-    monkeypatch.setattr(bot_cyberpulse, "generar_imagenes_carrusel", lambda d: [f"{i}.png" for i in range(cantidad)])
+    monkeypatch.setattr(bot_cyberpulse, "generar_imagenes_carrusel", lambda d, **_: [f"{i}.png" for i in range(cantidad)])
     monkeypatch.setattr(bot_cyberpulse.config, "DRY_RUN", False)
     monkeypatch.setattr(bot_cyberpulse.config, "PUBLICAR_EN_X", False)
     if cantidad == 4:
@@ -295,7 +300,95 @@ def test_flujo_legacy_bloqueado_antes_de_renderizar_o_subir(monkeypatch):
     bot = SimpleNamespace(ultimo_meta_post_id=None, analizar_noticia_con_ia=lambda n: {"meta": {"editorial_version": 2}})
     monkeypatch.setattr(bot_cyberpulse, "obtener_noticia_nueva", lambda: {"title": "Vieja", "clave_historial": "vieja"})
     monkeypatch.setattr(bot_cyberpulse, "registrar_fallo", lambda *args: None)
-    monkeypatch.setattr(bot_cyberpulse, "generar_imagenes_carrusel", lambda d: renders.append(d))
+    monkeypatch.setattr(bot_cyberpulse, "generar_imagenes_carrusel", lambda d, **_: renders.append(d))
     with pytest.raises(ValueError, match="análisis nuevo"):
         bot_cyberpulse.procesar_una_noticia(bot)
     assert not renders
+
+
+# ------------------------------------------------- Fase 1: robustez de Meta ---
+class SesionEstados:
+    """Devuelve estados de contenedor en orden para GET."""
+
+    def __init__(self, estados):
+        self.estados = list(estados)
+        self.headers = {}
+
+    def get(self, url, params, timeout):
+        return RespuestaMeta({"status_code": self.estados.pop(0)})
+
+
+def test_error_de_meta_conserva_codigo_y_avisa_token(caplog):
+    bot = _bot_meta(SesionMeta([]))
+    respuesta = RespuestaMeta(
+        {"error": {"message": "Error validating access token", "code": 190,
+                   "error_subcode": 463, "type": "OAuthException", "fbtrace_id": "abc"}},
+        status_code=400,
+    )
+    with caplog.at_level("ERROR"):
+        assert bot._respuesta_json(respuesta, "crear item") is None
+    registro = caplog.records[-1]
+    assert registro.levelname == "CRITICAL"
+    assert "code=190" in registro.getMessage() and "subcode=463" in registro.getMessage()
+    assert "token-secreto" not in caplog.text
+
+
+def test_carrusel_falla_si_un_hijo_no_termina(monkeypatch):
+    sesion = SesionMeta([])
+    bot = _bot_meta(sesion)
+    esperados = []
+    monkeypatch.setattr(bot_cyberpulse, "subir_imagen_publica", lambda ruta: f"https://cdn.test/{ruta}")
+    monkeypatch.setattr(bot, "crear_item_carrusel", lambda url: f"item-{url[-5]}")
+    monkeypatch.setattr(
+        bot, "esperar_contenedor_finalizado",
+        lambda cid: esperados.append(cid) or cid != "item-2",
+    )
+    monkeypatch.setattr(bot_cyberpulse, "actualizar_estado",
+                        lambda *a, **k: pytest.fail("No debe tocar el estado"))
+
+    resultado = bot.publicar_carrusel_local(
+        [f"slide-{i}.png" for i in range(1, 5)], "Caption",
+        clave_historial="noticia", cantidad_esperada=4,
+    )
+
+    assert resultado is ResultadoPublicacion.FALLIDA
+    assert esperados == ["item-1", "item-2"]
+    assert sesion.posts == []  # nunca se ensambló el carrusel
+
+
+@pytest.mark.parametrize("final,esperado", [("FINISHED", True), ("EXPIRED", False), ("ERROR", False)])
+def test_sondeo_con_backoff_y_estados_terminales(monkeypatch, final, esperado):
+    esperas = []
+    monkeypatch.setattr(bot_cyberpulse.time, "sleep", esperas.append)
+    monkeypatch.setattr(bot_cyberpulse.config, "META_POLL_INTERVAL", 2)
+    monkeypatch.setattr(bot_cyberpulse.config, "META_POLL_TIMEOUT", 3600)
+    bot = _bot_meta(SesionEstados(["IN_PROGRESS"] * 4 + [final]))
+
+    assert bot.esperar_contenedor_finalizado("c-1") is esperado
+    assert esperas == [2, 4, 8, 8]
+
+
+def test_centinela_termina_el_ciclo_y_sale_con_sigterm(monkeypatch):
+    ciclos = []
+    monkeypatch.setattr(bot_cyberpulse, "inicializar_db", lambda: None)
+    monkeypatch.setattr(bot_cyberpulse, "CyberPulseBot",
+                        lambda: SimpleNamespace(access_token=None, session=None))
+    monkeypatch.setattr(bot_cyberpulse, "detener", bot_cyberpulse.threading.Event())
+
+    def ciclo(bot):
+        ciclos.append(1)
+        bot_cyberpulse._solicitar_parada(bot_cyberpulse.signal.SIGTERM, None)
+
+    monkeypatch.setattr(bot_cyberpulse, "procesar_una_noticia", ciclo)
+    monkeypatch.setattr(bot_cyberpulse.config, "INTERVALO_CICLO_SEGUNDOS", 3600)
+
+    bot_cyberpulse.ejecutar_modo_centinela()  # no debe quedarse esperando 1 h
+
+    assert ciclos == [1]
+
+
+def test_token_no_se_comprueba_en_dry_run(monkeypatch):
+    monkeypatch.setattr(bot_cyberpulse.config, "DRY_RUN", True)
+    monkeypatch.setattr(bot_cyberpulse, "registrar_estado_token",
+                        lambda s: pytest.fail("DRY_RUN no consulta Meta"))
+    assert bot_cyberpulse.comprobar_token(SimpleNamespace(access_token="t", session=None)) is None
