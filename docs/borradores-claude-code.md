@@ -42,6 +42,8 @@ python -m app.borradores validar [ID]        # valida respuestas sin modificar n
 
 `validar` no consume intentos. Permite que Claude Code corrija su borrador antes de que el bot lo procese.
 
+El bot ignora una respuesta modificada hace menos de 30 segundos, para no leer un archivo a medio escribir. Una solicitud ilegible se registra en el log y se omite sin detener las demás.
+
 ## Tarea programada sugerida
 
 En la app de escritorio de Claude, crea una tarea programada con este directorio de trabajo: `C:\Users\<usuario>\programacion\cyberpulse-proyect\cyberpulse-bot`. Frecuencia sugerida: 1 o 2 veces al día. Prompt:

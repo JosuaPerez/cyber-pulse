@@ -25,6 +25,7 @@ import logging
 import os
 import shutil
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -40,6 +41,7 @@ from app.lector_rss import obtener_noticia_nueva
 logger = logging.getLogger(__name__)
 
 MODELO_BORRADOR = "claude-code"
+RESPUESTA_REPOSO_SEGUNDOS = 30
 CAMPOS_NOTICIA = ("title", "link", "summary", "clave_historial", "fecha_publicacion")
 
 
@@ -94,7 +96,28 @@ def contexto_de(solicitud: dict) -> ContextoAnalisis:
 
 
 def solicitudes_abiertas(r: Rutas) -> list[dict]:
-    return [_leer_json(p) for p in sorted(r.solicitudes.glob("*.json"))]
+    """Solicitudes legibles; un archivo dañado se registra y se omite sin parar el ciclo."""
+    abiertas = []
+    for ruta in sorted(r.solicitudes.glob("*.json")):
+        try:
+            abiertas.append(_leer_json(ruta))
+        except (OSError, ValueError) as exc:
+            logger.error("Solicitud ilegible %s: %s", ruta.name, type(exc).__name__)
+    return abiertas
+
+
+def respuesta_lista(r: Rutas, ident: str, *, ahora: float | None = None) -> bool:
+    """Hay respuesta y no se modificó en los últimos RESPUESTA_REPOSO_SEGUNDOS.
+
+    Evita leer un archivo que Claude Code todavía está escribiendo, lo que
+    gastaría un intento por un JSON a medias."""
+    ruta = r.respuestas / f"{ident}.json"
+    try:
+        modificada = ruta.stat().st_mtime
+    except FileNotFoundError:
+        return False
+    ahora = time.time() if ahora is None else ahora
+    return ahora - modificada >= RESPUESTA_REPOSO_SEGUNDOS
 
 
 # --------------------------------------------------------------- preparar ---
@@ -249,7 +272,7 @@ def expirar_solicitudes(r: Rutas, *, ahora: datetime | None = None) -> list[str]
 def siguiente_borrador_valido(r: Rutas) -> ResultadoBorrador | None:
     """Procesa respuestas pendientes en orden y devuelve el primer borrador validado."""
     for solicitud in solicitudes_abiertas(r):
-        if not (r.respuestas / f"{solicitud['id']}.json").exists():
+        if not respuesta_lista(r, solicitud["id"]):
             continue
         try:
             resultado = procesar_respuesta(solicitud, r)

@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -24,6 +25,7 @@ def cola(tmp_path, monkeypatch):
                         lambda clave, estado, **k: eventos.append(("estado", clave, estado)))
     monkeypatch.setattr(borradores, "marcar_revision_manual",
                         lambda clave: eventos.append(("revision", clave)))
+    monkeypatch.setattr(borradores, "RESPUESTA_REPOSO_SEGUNDOS", 0)
     r = borradores.rutas(tmp_path / "borradores")
     object.__setattr__(r, "eventos", eventos)  # Rutas es inmutable; solo para el test
     return r
@@ -119,6 +121,27 @@ def test_preparar_respeta_maximo_y_no_duplica(cola, monkeypatch):
     creadas = borradores.preparar_solicitudes(cola)
     assert [s["clave_historial"] for s in creadas] == ["acme-1", "acme-2"]
     assert borradores.preparar_solicitudes(cola) == []
+
+
+def test_respuesta_recien_escrita_espera_al_siguiente_ciclo(cola, monkeypatch):
+    monkeypatch.setattr(borradores, "RESPUESTA_REPOSO_SEGUNDOS", 30)
+    s = borradores.crear_solicitud(dict(NOTICIA), cola)
+    _responder(cola, s["id"], valido())
+
+    assert borradores.siguiente_borrador_valido(cola) is None
+    assert (cola.respuestas / f"{s['id']}.json").exists()
+    assert borradores.respuesta_lista(cola, s["id"], ahora=time.time() + 31)
+
+
+def test_solicitud_ilegible_no_bloquea_las_demas(cola):
+    (cola.solicitudes / "roto.json").write_text("{a medias", encoding="utf-8")
+    s = borradores.crear_solicitud(dict(NOTICIA), cola)
+    _responder(cola, s["id"], valido())
+
+    resultado = borradores.siguiente_borrador_valido(cola)
+
+    assert resultado is not None and resultado.estado == "validado"
+    assert (cola.solicitudes / "roto.json").exists()
 
 
 def test_validar_cli_no_modifica_nada(cola, monkeypatch, capsys):
