@@ -379,6 +379,28 @@ def marcar_tema_usado(tema_id, db_path=None) -> None:
         )
 
 
+def extender_reserva(clave_historial, segundos, db_path=None, *, ahora=None) -> bool:
+    """Prolonga la reserva de una noticia que espera un borrador externo.
+
+    Solo afecta a noticias no terminales y sin revisión pendiente; no cambia el esquema.
+    """
+    inicializar_db(db_path)
+    ahora = ahora or datetime.now(timezone.utc)
+    hasta = _timestamp_sql(ahora + timedelta(seconds=segundos))
+    with _conectar(db_path) as conexion:
+        cursor = conexion.execute(
+            """
+            UPDATE publicaciones
+            SET reserva_hasta = ?, actualizado_en = CURRENT_TIMESTAMP
+            WHERE clave_historial = ?
+              AND estado IN ('detectada', 'fallida', 'analizada', 'renderizada')
+              AND requiere_revision = 0
+            """,
+            (hasta, clave_historial),
+        )
+    return cursor.rowcount == 1
+
+
 def registrar_deteccion(clave_historial, titulo, db_path=None) -> None:
     inicializar_db(db_path)
     with _conectar(db_path) as conexion:

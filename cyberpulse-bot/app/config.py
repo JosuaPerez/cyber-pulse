@@ -68,6 +68,19 @@ def _get_alert_variant() -> str:
 
 ALERTAS_VARIANTE = _get_alert_variant()
 
+
+def _get_ia_proveedor() -> str:
+    value = os.getenv("IA_PROVEEDOR", "gemini").strip().lower()
+    if value not in {"gemini", "claude_code"}:
+        raise RuntimeError("IA_PROVEEDOR debe ser gemini o claude_code.")
+    return value
+
+
+# gemini: el bot llama a la API de Gemini.
+# claude_code: el bot deja solicitudes en data/borradores y Claude Code escribe
+# las respuestas (incluido en la suscripción); el bot valida, renderiza y publica.
+IA_PROVEEDOR = _get_ia_proveedor()
+
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 MEDIA_DIR = Path(os.getenv("MEDIA_DIR", "media"))
 IMAGENES_DIR = MEDIA_DIR / "imagenes"
@@ -84,6 +97,11 @@ META_POLL_INTERVAL = _get_positive_int("META_POLL_INTERVAL", 3)
 META_POLL_TIMEOUT = _get_positive_int("META_POLL_TIMEOUT", 90)
 META_TOKEN_AVISO_DIAS = _get_positive_int("META_TOKEN_AVISO_DIAS", 30)
 EJECUCIONES_CONSERVADAS = _get_positive_int("EJECUCIONES_CONSERVADAS", 20)
+BORRADORES_DIR = Path(os.getenv("BORRADORES_DIR", str(DATA_DIR / "borradores")))
+# Solicitudes abiertas a la vez (cada una es una noticia reservada).
+BORRADORES_MAX_PENDIENTES = _get_positive_int("BORRADORES_MAX_PENDIENTES", 3)
+# Tiempo que una noticia espera su borrador antes de liberarse con un fallo.
+BORRADORES_PLAZO_SEGUNDOS = _get_positive_int("BORRADORES_PLAZO_SEGUNDOS", 2 * 24 * 3600)
 INTERVALO_CICLO_SEGUNDOS = _get_positive_int("INTERVALO_CICLO_SEGUNDOS", 900)
 MAX_INTENTOS_PUBLICACION = _get_positive_int("MAX_INTENTOS_PUBLICACION", 3)
 REINTENTO_BASE_SEGUNDOS = _get_positive_int("REINTENTO_BASE_SEGUNDOS", 300)
@@ -94,7 +112,7 @@ RESERVA_PUBLICACION_SEGUNDOS = _get_positive_int(
 
 def validar_config_publicacion() -> None:
     """Valida las credenciales necesarias para el modo de ejecucion seleccionado."""
-    if not GEMINI_API_KEY:
+    if IA_PROVEEDOR == "gemini" and not GEMINI_API_KEY:
         raise RuntimeError("Falta la variable obligatoria GEMINI_API_KEY.")
 
     if not DRY_RUN:
