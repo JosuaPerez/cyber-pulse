@@ -45,6 +45,22 @@ python -m app.cola publicar-ahora 12      # solo una aprobada y con DRY_RUN=fals
 python -m app.cola confirmar 12 --post 1789...   # cierra una ambigua encontrada en Instagram
 ```
 
+### Panel local
+
+Si prefieres revisar en el navegador en lugar de por CLI:
+
+```bash
+docker compose exec bot-python python -m app.panel --host 0.0.0.0
+```
+
+Después abre <http://127.0.0.1:8765/>. Verás cada elemento abierto con sus imágenes, el caption, el aviso y los botones **Aprobar** y **Rechazar** (este último con motivo). Para cerrarlo, pulsa Ctrl+C.
+
+- **Solo localhost:** docker-compose publica el puerto en `127.0.0.1` del anfitrión, nunca en la red local.
+- **Peticiones ajenas:** el panel rechaza cualquier cabecera `Host` que no sea local, para protegerse del DNS rebinding.
+- **Acciones protegidas:** las acciones exigen un token CSRF nuevo en cada arranque y un `Origin` local.
+- **Imágenes:** solo sirve las imágenes que aparecen en el `manifest.json` del paquete.
+- **Sin Docker:** también funciona desde `cyberpulse-bot/` con `python -m app.panel`, que escucha en `127.0.0.1`.
+
 Las imágenes del paquete están en `cyberpulse-bot/media/revision-alertas/<ts>/`. Esa carpeta está montada en Docker, así que también la ves desde Windows. En cada ciclo, el log dice cuántas publicaciones esperan revisión.
 
 ## Comportamiento del centinela
