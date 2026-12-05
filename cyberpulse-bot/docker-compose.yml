@@ -35,6 +35,10 @@ services:
     volumes:
       - ./data:/bot/data
       - ./media:/bot/media
+    # Panel de revisión (python -m app.panel --host 0.0.0.0): publicado solo en
+    # el loopback del anfitrión, nunca en la red local.
+    ports:
+      - "127.0.0.1:8765:8765"
     networks:
       - cyberpulse_net
     restart: unless-stopped
