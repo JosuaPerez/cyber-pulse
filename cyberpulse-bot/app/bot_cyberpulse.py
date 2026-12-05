@@ -9,7 +9,7 @@ from enum import Enum
 import requests
 from google import genai
 
-from app import borradores, cola, config
+from app import borradores, cola, config, metricas
 from app.almacenamiento_r2 import subir_imagen_publica
 from app.analizador import (ErrorAnalisis, NoticiaDescartada, analizar_noticia,
                             ServicioIATemporalmenteNoDisponible, RevisionEditorialRequerida)
@@ -392,6 +392,7 @@ def ejecutar_modo_centinela():
             ultima_revision_token = ahora
         try:
             publicar_desde_cola(bot)
+            metricas.capturar_si_activas()
             procesar_una_noticia(bot)
         except KeyboardInterrupt:
             logger.critical("Interrupcion manual (Ctrl+C) recibida. Deteniendo el centinela.")

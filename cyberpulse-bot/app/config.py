@@ -97,6 +97,8 @@ HTTP_MAX_REDIRECCIONES = _get_positive_int("HTTP_MAX_REDIRECCIONES", 3)
 META_POLL_INTERVAL = _get_positive_int("META_POLL_INTERVAL", 3)
 META_POLL_TIMEOUT = _get_positive_int("META_POLL_TIMEOUT", 90)
 META_TOKEN_AVISO_DIAS = _get_positive_int("META_TOKEN_AVISO_DIAS", 30)
+# Requiere el permiso instagram_manage_insights en el token (ver docs/metricas.md).
+METRICAS_ACTIVAS = _get_bool("METRICAS_ACTIVAS", False)
 EJECUCIONES_CONSERVADAS = _get_positive_int("EJECUCIONES_CONSERVADAS", 20)
 BORRADORES_DIR = Path(os.getenv("BORRADORES_DIR", str(DATA_DIR / "borradores")))
 # Solicitudes abiertas a la vez (cada una es una noticia reservada).
