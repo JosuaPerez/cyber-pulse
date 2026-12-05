@@ -34,8 +34,16 @@ export function readEditorial(value) {
     if (!['accionable', 'informativo'].includes(enfoque) || (enfoque === 'informativo' && tipo !== 'incidente')) return null;
     return { tipo_noticia: tipo, enfoque, audiencia: e.audiencia, temporalidad: e.temporalidad, limite: e.limite,
       nota_vigencia: typeof e.nota_vigencia === 'string' && e.nota_vigencia.length <= 110 ? e.nota_vigencia : '',
-      alcance: typeof e.alcance === 'string' && e.alcance.length <= 240 ? e.alcance : '' };
+      alcance: typeof e.alcance === 'string' && e.alcance.length <= 240 ? e.alcance : '',
+      pregunta_cierre: preguntaCierre(e.pregunta_cierre) };
   } catch { return null; }
+}
+
+// Pregunta concreta para el cierre ("¿Tu servidor ya está en 2026.3?"); si no es
+// una pregunta breve, se mantiene el texto de guardar.
+export function preguntaCierre(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text.length >= 8 && text.length <= 110 && /^¿[^?]+\?$/.test(text) ? text : '';
 }
 
 export function editorialLabels(e) {

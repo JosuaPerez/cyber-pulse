@@ -41,7 +41,7 @@ class AnalisisAlerta(BaseModel):
     organizacion: str = Field(default="", max_length=70)
     impacto_declarado: str = Field(default="", max_length=240, description="Obligatorio en respuestas nuevas. Qué declara la fuente sobre cuentas/activos de clientes. Vacío si no consta; nunca infieras impacto")
     lectura_cyberpulse: str = Field(default="", description="Opinión editorial opcional, separada de la fuente; no añade hechos ni atribuciones")
-    pregunta_cierre: str = Field(default="", description="Pregunta editorial opcional para comentarios")
+    pregunta_cierre: str = Field(default="", description="Pregunta concreta y breve para comentarios, entre ¿ y ?, ligada a la acción o al caso (p. ej. «¿Tu servidor ya está en 2026.3?»). Vacía si no aporta")
     severidad: Literal["critical", "high", "medium"]
     estado_explotacion: Literal["explotacion_activa", "exploit_publico", "sin_evidencia", "desconocido"]
     temporalidad: Literal["historica", "vigencia_no_confirmada"]

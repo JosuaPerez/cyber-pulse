@@ -80,12 +80,19 @@ export function contextDiagram(data) {
 
 export function contextChips(data, sourceDate = '') {
   const facts = `${data.resumen_hallazgo || ''} ${data.hecho_documentado || ''} ${data.a_quien_concierne || ''}`;
-  const sector = /banco francés/i.test(facts) ? 'Francia · Banca' : /banco|bancari/i.test(facts) ? 'Sector bancario' : 'Sector no indicado';
-  const route = /proveedor/i.test(facts) ? 'Vía proveedor' : /nube/i.test(facts) ? 'Vía nube' : 'Vía no detallada';
+  // Solo datos presentes en los hechos: un chip de «no indicado» no informa de nada.
+  const sector = /banco francés/i.test(facts) ? 'Francia · Banca' : /banco|bancari/i.test(facts) ? 'Sector bancario' : '';
+  const route = /proveedor/i.test(facts) ? 'Vía proveedor' : /nube/i.test(facts) ? 'Vía nube' : '';
   const reported = (data.nota_vigencia || '').match(/(?:reportad\w*|divulgad\w*|comunicad\w*)[^.]{0,25}?(\d{1,2} de [a-záéíóú]+(?: de \d{4})?)/i)?.[1];
   const fecha = data.fecha_reporte?.fecha || reported || sourceDate;
   const shortDate = displayWeekday(String(fecha || '')).replace(/ de /g, ' ').replace(/noviembre/gi, 'nov').replace(/octubre/gi, 'oct');
-  return [sector, route, fecha ? `Reporte: ${shortDate}` : 'Reporte: sin fecha'];
+  return [sector, route, fecha ? `Reporte: ${shortDate}` : ''].filter(Boolean);
+}
+
+// La tarjeta ya muestra la atribución al pie; repetirla al inicio de cada punto sobra.
+export function withoutLeadingAttribution(text = '') {
+  const rest = String(text).replace(/^según\s+[^,.;:]{2,60},\s*/i, '');
+  return rest.length >= 8 ? capitalize(rest) : text;
 }
 
 export function attributionFor(data, campo) {
