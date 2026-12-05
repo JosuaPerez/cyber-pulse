@@ -28,6 +28,7 @@ RETRASO_MAXIMO_FRANJA_MINUTOS=120  # una franja perdida por más tiempo se repro
 - **`revision`:** todo espera `aprobar`. Al aprobar, el elemento recibe la siguiente franja libre.
 - **`auto`:** lo validado se programa solo, salvo los temas repetidos, que esperan revisión.
 - **Temas repetidos:** una alerta comparte tema con otra de la cola de los últimos `VENTANA_TEMA_REPETIDO_DIAS` días cuando coincide alguno de estos datos: un CVE, la organización, el nombre de la vulnerabilidad o un nombre propio inequívoco del titular (por ejemplo `ShinyHunters` o `LockBit`). En ese caso, `listar` muestra un `AVISO`.
+- **Avisos informativos** (`enfoque: informativo`: filtraciones, campañas de estafa, estudios, leyes): siempre esperan revisión, también en modo `auto`, porque la fuente no trae medidas verificadas.
 - **`DRY_RUN=true` sigue mandando:** se encola, se aprueba y se programa, pero nada sale a Meta.
 
 ## Comandos

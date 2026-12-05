@@ -97,6 +97,23 @@ def test_modo_auto_programa_salvo_tema_repetido(entorno, monkeypatch):
     assert "Tema repetido" in repetida["aviso"] and "#1" in repetida["aviso"]
 
 
+def test_aviso_informativo_siempre_espera_revision(entorno, monkeypatch):
+    monkeypatch.setattr(config, "MODO_PUBLICACION", "auto")
+    d = datos(org="Acme")
+    d["meta"]["enfoque"] = "informativo"
+    item = encolar(entorno, "a", d=d)
+    assert item["estado"] == "pendiente_revision"
+    assert "Aviso informativo" in item["aviso"]
+
+
+def test_aperturas_recientes_lee_la_primera_frase_de_cada_paquete(entorno):
+    encolar(entorno, "a")
+    (config.MEDIA_DIR / "revision-alertas" / "a" / "caption.txt").write_text(
+        "Si usas Chrome, revisa esto hoy. Más texto. ¿Ya actualizaste?", encoding="utf-8")
+    encolar(entorno, "b")
+    assert cola.aperturas_recientes(db_path=entorno) == ["Caption revisado", "Si usas Chrome, revisa esto hoy."]
+
+
 def test_temas_detecta_cve_organizacion_y_nombres_propios():
     temas = cola.temas_de(datos(org="Crédit Mutuel Arkéa", cves=["cve-2026-1234"]),
                           "ShinyHunters Hit Ledger Users Via CISA Advisory and LockBit")

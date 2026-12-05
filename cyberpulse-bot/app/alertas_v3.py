@@ -21,11 +21,19 @@ class AccionAlerta(BaseModel):
     evidencia: str = Field(max_length=LIMITES["evidencia"])
 
 
+# Avisos informativos: hechos que interesan al público aunque la fuente no recomiende
+# medidas (filtraciones, campañas de estafa, estudios, leyes). Siempre a revisión humana.
+TIPOS_INFORMATIVOS = ("incidente", "riesgo_operativo", "regulacion")
+# Un CVE en el titular o la entradilla indica que el tema ES el fallo: no admite informativo.
+# Una mención histórica más abajo (p. ej. en un análisis de campaña) no lo impide.
+ENTRADILLA_CARACTERES = 600
+
+
 class AnalisisAlerta(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     es_relevante: bool
     motivo_descarte: str
-    tipo_noticia: Literal["incidente", "vulnerabilidad", "riesgo_operativo"]
+    tipo_noticia: Literal["incidente", "vulnerabilidad", "riesgo_operativo", "regulacion"]
     enfoque: Literal["accionable", "informativo"] = "accionable"
     cifra_reportada: CifraReportada | None = None
     fecha_reporte: FechaReporte | None = None
@@ -67,9 +75,12 @@ class AnalisisAlerta(BaseModel):
             if len(getattr(self, campo)) < minimo:
                 raise ValueError(f"{campo} requiere al menos {minimo} caracteres")
         informativo = self.enfoque == "informativo"
-        if informativo and (self.tipo_noticia != "incidente" or self.cves or
+        if informativo and (self.tipo_noticia not in TIPOS_INFORMATIVOS or self.cves or
                             self.nombre_vulnerabilidad or self.boletin_proveedor):
-            raise ValueError("enfoque informativo solo admite incidentes sin identificadores de vulnerabilidad")
+            raise ValueError("enfoque informativo solo admite incidentes, riesgos operativos o regulación "
+                             "sin identificadores de vulnerabilidad")
+        if not informativo and self.tipo_noticia == "regulacion":
+            raise ValueError("regulacion siempre usa enfoque informativo")
         if informativo and self.acciones:
             raise ValueError("noticia informativa requiere acciones vacías; no inventes mitigaciones")
         if informativo and (self.estado_explotacion != "desconocido" or self.evidencia_explotacion):
@@ -110,6 +121,31 @@ ACTIVA = re.compile(r"exploited in the wild|active(?:ly)? exploit\w*|exploitatio
                     r"attackers (?:are |have been )?exploit\w*|explotación activa|ataques confirmados", re.I)
 SIN_EVIDENCIA = re.compile(r"no (?:evidence|signs)|not (?:observed|detected|actively exploited|exploited)|"
                           r"haven['’]t (?:observed|seen)|sin evidencia|no se han observado", re.I)
+
+
+APERTURA_PROHIBIDA = re.compile(r"^\W*(?:atenci[oó]n|alerta)\b", re.I)
+
+
+def primera_frase(caption: str) -> str:
+    return re.split(r"(?<=[.!?…])\s+", (caption or "").strip(), maxsplit=1)[0]
+
+
+def _clave_frase(texto: str) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", texto.casefold()).split())
+
+
+def errores_apertura(caption: str, recientes: list[str]) -> list[str]:
+    """El gancho no puede ser el genérico '¡Atención! 🚨' ni repetir uno reciente."""
+    errores = []
+    inicio = (caption or "").lstrip()
+    if APERTURA_PROHIBIDA.search(inicio) or inicio.startswith("🚨"):
+        errores.append("caption: no empieces con '¡Atención!', 'Alerta' ni 🚨; abre con un gancho "
+                       "concreto ('Si usas X, revisa esto hoy.', una pregunta directa…)")
+    frase = primera_frase(caption)
+    if _clave_frase(frase) and _clave_frase(frase) in {_clave_frase(r) for r in recientes}:
+        errores.append(f"caption: la primera frase repite una publicación reciente («{frase}»); "
+                       "escribe un gancho distinto")
+    return errores
 
 
 def resolver_evidencias(a: AnalisisAlerta, fragmentos: dict) -> AnalisisAlerta:
@@ -164,7 +200,7 @@ def errores_contra_fuente(a: AnalisisAlerta, fuente: str) -> list[str]:
     errores = []
     if a.enfoque == "informativo":
         errores.extend(errores_trazabilidad(a.model_dump(), fuente))
-    if a.enfoque == "informativo" and re.search(r"\bCVE-\d{4}-\d{4,7}\b", fuente, re.I):
+    if a.enfoque == "informativo" and re.search(r"\bCVE-\d{4}-\d{4,7}\b", fuente[:ENTRADILLA_CARACTERES], re.I):
         errores.append("Fuente con CVE: conserva enfoque accionable o requiere revisión; no omitas el parche cambiando a informativo")
     if a.enfoque == "informativo" and re.search(
             r"may have been (?:exposed|accessed)|potential(?:ly)? (?:exposure|exposed)|posible (?:filtración|exposición)", fuente, re.I):
@@ -289,7 +325,8 @@ No mezcles vulnerabilidades: nombre_vulnerabilidad y boletin_proveedor se copian
 literalmente; deja vacío si faltan. evidencia_identidad es una LISTA de IDs o citas,
 una por cada CVE, que lo vincule al nombre y boletín elegidos; omite datos sin vínculo. No inventes
 nombres en títulos ni captions aunque nombre_vulnerabilidad esté vacío.
-Clasifica tipo_noticia: vulnerabilidad, incidente o riesgo_operativo.
+Clasifica tipo_noticia: vulnerabilidad, incidente, riesgo_operativo (campañas de
+estafa, amenazas, estudios) o regulacion (leyes, multas, normas; siempre informativo).
 Clasifica enfoque antes de redactar: accionable o informativo.
 En Noticias en contexto (informativo) es obligatorio rastrear CADA afirmación:
 organizacion copia el nombre literal de la entidad, sin el resto del titular.
@@ -356,10 +393,13 @@ necesarios, deberían marcarse 'Buena práctica general (no es de la fuente)'.
 La lámina 2 debe añadir impacto declarado sobre clientes o lo desmentido,
 sin repetir el titular. El límite incluye puntos desconocidos Y desmentidas o
 disputas mencionadas; no conviertas un desmentido en incertidumbre sin autor.
-Accionable conserva todas las reglas de medidas. Informativo solo para incidentes
-de terceros sin CVEs ni medidas específicas recomendadas en la fuente, como una
-filtración comunicada por una empresa. Una noticia así puede ser relevante:
-no la descartes solo porque no incluye parches o mitigaciones técnicas.
+Accionable conserva todas las reglas de medidas. Informativo (aviso informativo)
+para incidentes, riesgos operativos y regulación sin CVEs como tema ni medidas
+específicas recomendadas en la fuente: una filtración comunicada por una empresa,
+una campaña de estafas, un estudio o una ley nueva. Una noticia así puede ser
+relevante: no la descartes solo porque no incluye parches o mitigaciones técnicas.
+Si el artículo solo menciona de pasada un CVE histórico que no es su tema, puede ser
+informativo con cves=[] y sin citar ese CVE en ningún texto.
 En informativo: acciones=[], al menos dos evidencias literales para hechos y
 alcance, cves=[], nombre_vulnerabilidad="", boletin_proveedor="". Atribuye las
 declaraciones. estado_explotacion="desconocido" y evidencia_explotacion="":
@@ -374,7 +414,7 @@ Conserva 'posible' y 'hasta' en cada texto que corresponda: 'may have been expos
 no es 'fueron expuestos'. Un servicio suspendido por precaución no implica que sus
 datos también se filtraron. Los datos expuestos pueden variar por persona; no
 atribuyas todos los tipos de datos ni todos los servicios a toda la audiencia.
-Vulnerabilidades, fuentes con CVE y riesgos operativos no admiten informativo.
+Vulnerabilidades y noticias cuyo tema es un CVE no admiten informativo.
 No cambies enfoque para sortear un rechazo de evidencia o una acción inválida.
 Gancho útil, no alarmista. resumen_hallazgo explica lo esencial. hecho_documentado
 aporta el suceso, a_quien_concierne condiciones y roles, detalle_analisis explica
@@ -403,7 +443,9 @@ medida concreta explícitamente recomendada por la fuente, con evidencia del MIS
 control. No inventes mitigaciones estándar. Máximo una consulta general de esta lista:
 {consultas}
 No rellenes ni transformes acciones inválidas en consultas. Si la fuente no permite
-dos acciones defendibles en enfoque accionable, es_relevante=false con motivo_descarte explicativo.
+dos acciones defendibles en enfoque accionable: usa enfoque informativo cuando el
+hecho interesa al público general y encaja en sus reglas; si no, es_relevante=false
+con motivo_descarte explicativo.
 Controles verificables: actualizar/parche, copias, multifactor, ayuda especializada,
 política de uso, formación, herramientas aprobadas, retención, rotación de claves.
 También desinstalar un componente cuando la fuente lo recomienda explícitamente.
@@ -414,6 +456,11 @@ afirmar que la actualización debe ser manual o fuera de la raíz web.
 No supongas que un plan empresarial protege automáticamente. No incluyas dominios,
 hashes, logs, C2 ni instrucciones de explotación. Riesgos operativos no tienen IOCs
 por defecto. Los nombres y hotfix deben coincidir con la fuente y su contexto.
+La primera frase del caption es el gancho: menos de 125 caracteres, sin emojis de
+sirena. Nunca empieces con '¡Atención!', 'Atención' ni 'Alerta'. Varía la fórmula:
+'Si usas X, revisa esto hoy.', 'Esto no es phishing… y aun así te roba la cuenta.',
+'3 señales de que…', 'Mito: … Realidad: …' o una pregunta directa al lector; nunca
+repitas la primera frase de publicaciones anteriores (la corrección te las indicará).
 caption termina con pregunta, sin hashtags ni fuentes; hashtags 3–5 con # inicial,
 por ejemplo ["#Ciberseguridad", "#InfoSec", "#CyberPulse"]. No hay hilo_x:
 el código lo deriva. Severidad crítica solo con explotación confirmada o RCE sin

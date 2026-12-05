@@ -229,6 +229,9 @@ def encolar(clave: str, titulo: str, datos: dict, paquete: Path, *,
             config.VENTANA_TEMA_REPETIDO_DIAS,
             "; ".join(f"#{p['id']} {p['titulo']}" for p in previos[:3]),
         )
+    if (datos.get("meta") or {}).get("enfoque") == "informativo":
+        # Los avisos informativos no traen medidas de la fuente: siempre los revisa una persona.
+        aviso = "; ".join(filter(None, [aviso, "Aviso informativo: revisión obligatoria"]))
     try:
         relativa = Path(paquete).resolve().relative_to(config.MEDIA_DIR.resolve())
     except ValueError:
@@ -290,6 +293,23 @@ def rechazar(ident: int, motivo: str, db_path=None) -> bool:
     actualizar_estado(item["clave_historial"], "descartada", db_path,
                       ultimo_error=f"Rechazada en revisión: {motivo}")
     return True
+
+
+def aperturas_recientes(n: int = 10, db_path=None) -> list[str]:
+    """Primera frase del caption de los últimos `n` paquetes no rechazados."""
+    from app.alertas_v3 import primera_frase
+
+    filas = _filas("SELECT paquete FROM cola_publicacion WHERE estado != 'rechazada' "
+                   "ORDER BY id DESC LIMIT ?", (n,), db_path)
+    frases = []
+    for f in filas:
+        try:
+            texto = (config.MEDIA_DIR / f["paquete"] / "caption.txt").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if frase := primera_frase(texto):
+            frases.append(frase)
+    return frases
 
 
 def contar_pendientes_revision(db_path=None) -> int:

@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from app import config as app_config
 from app.esquemas import PATRON_CVE, AnalisisIA
 from app.alertas_v3 import (AnalisisAlerta, construir_prompt, resolver_evidencias,
-                           errores_contra_fuente, a_datos_publicacion)
+                           errores_apertura, errores_contra_fuente, a_datos_publicacion)
 from app.editorial_alertas import fragmentos_fuente
 from app.trazabilidad_noticias import errores_trazabilidad
 from app.fechas_noticias import preparar_fechas, normalizar_fechas_publicas, publicacion_html, fecha_publicacion_visible
@@ -237,6 +237,16 @@ def preparar_contexto(noticia: dict, texto: str) -> ContextoAnalisis:
     return ContextoAnalisis(texto, fragmentos, contenido, esquema, url)
 
 
+def _aperturas_recientes() -> list[str]:
+    """Ganchos ya usados; si la cola no está disponible, no bloquea la validación."""
+    try:
+        from app.cola import aperturas_recientes
+        return aperturas_recientes()
+    except Exception as exc:
+        log.warning("No se pudieron leer los ganchos recientes: %s", type(exc).__name__)
+        return []
+
+
 def validar_respuesta(respuesta: str, noticia: dict, ctx: ContextoAnalisis) -> dict:
     """Aplica TODAS las reglas deterministas a un JSON redactado por cualquier modelo.
 
@@ -256,6 +266,7 @@ def validar_respuesta(respuesta: str, noticia: dict, ctx: ContextoAnalisis) -> d
         analisis = AnalisisAlerta.model_validate(normalizar_fechas_publicas(analisis.model_dump(), ctx.texto))
 
     problemas = verificar_contra_fuente(analisis, ctx.texto)
+    problemas.extend(errores_apertura(analisis.caption, _aperturas_recientes()))
     if analisis.enfoque == "informativo" and not analisis.afirmaciones:
         problemas.extend(errores_trazabilidad(analisis.model_dump(), ctx.texto, exigir=True))
     if problemas:
