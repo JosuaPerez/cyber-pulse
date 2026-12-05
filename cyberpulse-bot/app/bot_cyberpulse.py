@@ -9,7 +9,7 @@ from enum import Enum
 import requests
 from google import genai
 
-from app import borradores, config
+from app import borradores, cola, config
 from app.almacenamiento_r2 import subir_imagen_publica
 from app.analizador import (ErrorAnalisis, NoticiaDescartada, analizar_noticia,
                             ServicioIATemporalmenteNoDisponible, RevisionEditorialRequerida)
@@ -391,6 +391,7 @@ def ejecutar_modo_centinela():
             comprobar_token(bot)
             ultima_revision_token = ahora
         try:
+            publicar_desde_cola(bot)
             procesar_una_noticia(bot)
         except KeyboardInterrupt:
             logger.critical("Interrupcion manual (Ctrl+C) recibida. Deteniendo el centinela.")
@@ -407,6 +408,40 @@ def ejecutar_modo_centinela():
         detener.wait(config.INTERVALO_CICLO_SEGUNDOS)
 
     logger.info("Centinela detenido de forma ordenada")
+
+
+def publicador_para(bot):
+    """Adapta publicar_carrusel_local a la firma que espera app.cola."""
+    def publicar(item, rutas, caption, datos):
+        bot.ultimo_meta_post_id = None
+        resultado = bot.publicar_carrusel_local(
+            [str(r) for r in rutas], caption,
+            clave_historial=item["clave_historial"], cantidad_esperada=len(rutas),
+        )
+        post_id = bot.ultimo_meta_post_id
+        if resultado is ResultadoPublicacion.PUBLICADA:
+            if post_id:
+                # Respaldo idempotente por si la escritura inmediata falló.
+                actualizar_estado(item["clave_historial"], "publicada_meta", meta_post_id=post_id)
+            hilo_x = datos.get("hilo_x")
+            if config.PUBLICAR_EN_X and hilo_x:
+                try:
+                    publicar_hilo_x([str(r) for r in rutas], datos)
+                except Exception:
+                    logger.exception("Fallo al publicar el hilo en X")
+        return resultado.value, post_id
+    return publicar
+
+
+def publicar_desde_cola(bot):
+    """Publica como máximo un paquete aprobado cuya franja haya llegado."""
+    try:
+        cola.avisar_pendientes()
+        return cola.publicar_pendientes(publicador_para(bot))
+    except Exception:
+        # La cola no debe impedir que el ciclo siga generando borradores.
+        logger.exception("Fallo al procesar la cola de publicación")
+        return None
 
 
 def siguiente_de_cola():
@@ -478,8 +513,20 @@ def procesar_una_noticia(bot):
         caption = datos_procesados.get("caption", "")
         hilo_x = datos_procesados.get("hilo_x")
 
+        # Nada se publica en este ciclo: el paquete entra en la cola y sale en su
+        # franja (tras aprobarse en MODO_PUBLICACION=revision). Así se publica
+        # exactamente lo que se revisó y se respeta el tope diario.
+        paquete = guardar_revision(datos_procesados, rutas_carrusel, clave)
+        item = cola.encolar(clave, noticia.get("title", ""), datos_procesados, paquete)
+        marcar_revision_manual(clave)
+        if item["estado"] == "aprobada":
+            logger.info("Cola #%s programada para %s UTC: %s", item["id"],
+                        item["programada_para"], noticia.get("title"))
+        else:
+            logger.info("Cola #%s espera revisión: python -m app.cola ver %s",
+                        item["id"], item["id"])
+
         if config.DRY_RUN:
-            guardar_revision(datos_procesados, rutas_carrusel, clave)
             logger.info("DRY_RUN activo. Meta del analisis: %s", meta)
             logger.info("DRY_RUN activo. Caption completo: %s", caption)
             if hilo_x:
@@ -509,46 +556,6 @@ def procesar_una_noticia(bot):
                 for ruta in rutas_carrusel:
                     archivo.write(f"{ruta}\n")
             logger.info("Post pendiente guardado en: %s", archivo_pendiente)
-            marcar_revision_manual(clave)
-            return
-
-        # FIX 1: se pasa clave_historial para que el estado quede escrito
-        # inmediatamente dentro de publicar_carrusel_local, apenas Meta
-        # confirme el post.
-        resultado = bot.publicar_carrusel_local(
-            rutas_carrusel,
-            caption,
-            clave_historial=clave,
-            cantidad_esperada=esperadas,
-        )
-        if resultado is ResultadoPublicacion.AMBIGUA:
-            logger.critical(
-                "La publicacion tiene resultado ambiguo y requiere verificacion manual"
-            )
-            return
-        if resultado is not ResultadoPublicacion.PUBLICADA:
-            registrar_fallo(clave, "La publicacion en Meta fallo")
-            logger.error("La publicacion en Meta fallo")
-            return
-
-        # FIX 1b: respaldo idempotente. Si por algún motivo la escritura
-        # inmediata dentro de publicar_carrusel_local no se hizo o falló,
-        # esto la deja igualmente en publicada_meta. Si ya estaba escrita,
-        # este UPDATE simplemente repite el mismo valor sin efecto negativo.
-        if bot.ultimo_meta_post_id:
-            actualizar_estado(
-                clave,
-                "publicada_meta",
-                meta_post_id=bot.ultimo_meta_post_id,
-            )
-
-        if config.PUBLICAR_EN_X and hilo_x:
-            try:
-                publicar_hilo_x(rutas_carrusel, datos_procesados)
-            except Exception:
-                logger.exception("Fallo al publicar el hilo en X")
-
-        logger.info("Ciclo de publicacion completado")
 
     except KeyboardInterrupt:
         # FIX 4: si Meta ya habia confirmado el post antes de la
@@ -607,6 +614,7 @@ if __name__ == "__main__":
         inicializar_db()
         bot = CyberPulseBot()
         comprobar_token(bot)
+        publicar_desde_cola(bot)
         procesar_una_noticia(bot)
     else:
         ejecutar_modo_centinela()

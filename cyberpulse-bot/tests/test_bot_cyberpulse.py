@@ -269,30 +269,52 @@ def test_no_admite_una_cantidad_arbitraria_para_publicar():
 
 
 @pytest.mark.parametrize("cantidad", [3, 4, 5])
-def test_flujo_noticia_nueva_solo_publica_cuatro_imagenes(monkeypatch, cantidad):
-    publicaciones = []
-    fallos = []
+def test_noticia_nueva_se_encola_completa_y_no_se_publica_en_el_ciclo(monkeypatch, cantidad):
+    publicaciones, fallos, encoladas, revisiones = [], [], [], []
     noticia = {"title": "Noticia", "clave_historial": "nueva"}
     bot = SimpleNamespace(
         ultimo_meta_post_id=None,
         analizar_noticia_con_ia=lambda n: _datos_validos(),
-        publicar_carrusel_local=lambda *args, **kwargs: (
-            publicaciones.append((args, kwargs)) or ResultadoPublicacion.PUBLICADA),
+        publicar_carrusel_local=lambda *a, **k: publicaciones.append(a),
     )
     monkeypatch.setattr(bot_cyberpulse, "obtener_noticia_nueva", lambda: noticia)
     monkeypatch.setattr(bot_cyberpulse, "actualizar_estado", lambda *args, **kwargs: None)
     monkeypatch.setattr(bot_cyberpulse, "registrar_fallo", lambda *args: fallos.append(args))
     monkeypatch.setattr(bot_cyberpulse, "generar_imagenes_carrusel", lambda d, **_: [f"{i}.png" for i in range(cantidad)])
+    monkeypatch.setattr(bot_cyberpulse, "guardar_revision", lambda d, rutas, clave: ("paquete", list(rutas)))
+    monkeypatch.setattr(bot_cyberpulse.cola, "encolar", lambda clave, titulo, datos, paquete: (
+        encoladas.append((clave, paquete)) or {"id": 1, "estado": "pendiente_revision"}))
+    monkeypatch.setattr(bot_cyberpulse, "marcar_revision_manual", revisiones.append)
     monkeypatch.setattr(bot_cyberpulse.config, "DRY_RUN", False)
-    monkeypatch.setattr(bot_cyberpulse.config, "PUBLICAR_EN_X", False)
     if cantidad == 4:
         bot_cyberpulse.procesar_una_noticia(bot)
-        assert publicaciones[0][1]["cantidad_esperada"] == 4
+        assert encoladas == [("nueva", ("paquete", [f"{i}.png" for i in range(4)]))]
+        assert revisiones == ["nueva"]
         assert not fallos
     else:
         with pytest.raises(RuntimeError, match="Carrusel incompleto"):
             bot_cyberpulse.procesar_una_noticia(bot)
-        assert not publicaciones
+        assert not encoladas
+    assert not publicaciones
+
+
+def test_publicador_para_traduce_el_resultado_y_registra_el_post(monkeypatch):
+    estados = []
+    bot = SimpleNamespace(ultimo_meta_post_id=None)
+
+    def publicar_carrusel_local(rutas, caption, *, clave_historial, cantidad_esperada):
+        assert cantidad_esperada == len(rutas) == 4
+        bot.ultimo_meta_post_id = "post-9"
+        return ResultadoPublicacion.PUBLICADA
+
+    bot.publicar_carrusel_local = publicar_carrusel_local
+    monkeypatch.setattr(bot_cyberpulse, "actualizar_estado",
+                        lambda clave, estado, **c: estados.append((clave, estado, c)))
+    monkeypatch.setattr(bot_cyberpulse.config, "PUBLICAR_EN_X", False)
+    publicar = bot_cyberpulse.publicador_para(bot)
+    resultado = publicar({"clave_historial": "k"}, ["a", "b", "c", "d"], "texto", {})
+    assert resultado == ("publicada", "post-9")
+    assert estados == [("k", "publicada_meta", {"meta_post_id": "post-9"})]
 
 
 def test_flujo_legacy_bloqueado_antes_de_renderizar_o_subir(monkeypatch):

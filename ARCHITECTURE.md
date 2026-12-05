@@ -13,6 +13,7 @@ RSS
   -> análisis estructurado con Gemini
   -> validación Pydantic y verificación contra la fuente
   -> renderizado React mediante Playwright
+  -> cola de publicación: aprobación humana, franja horaria y tope diario
   -> subida de imágenes a Cloudflare R2
   -> publicación mediante Meta Graph API
   -> registro del resultado en SQLite
@@ -30,6 +31,7 @@ RSS
 - `cyberpulse-bot/app/esquemas.py`: contrato Pydantic de la salida de IA.
 - `cyberpulse-bot/app/generador.py`: renderiza las slides con Playwright.
 - `cyberpulse-bot/app/almacenamiento_r2.py`: publica imágenes en R2.
+- `cyberpulse-bot/app/cola.py`: cola de publicación (aprobar, rechazar, reprogramar), franjas y tope diario. Consulta [la cola de publicación](docs/cola-publicacion.md).
 - `cyberpulse-bot/app/bot_cyberpulse.py`: coordina el pipeline y Meta.
 - `cyberpulse-bot/app/historial_db.py`: persistencia e idempotencia local.
 - `cyberpulse-templates`: presentación React/Vite del carrusel.

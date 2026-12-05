@@ -103,8 +103,9 @@ reconstruir ambos servicios con `docker compose up -d --build`.
 Mantener `DRY_RUN=true` durante la primera revisión. El centinela guarda el
 análisis, caption e imágenes y marca esa noticia como revisión manual en SQLite.
 Cambiar a `DRY_RUN=false` solo al concluir esa etapa y recrear `bot-python` para
-que reciba el valor nuevo. Ese cambio publica las noticias nuevas que reserve
-RSS; no aprueba ni republica automáticamente las ya marcadas para revisión.
+que reciba el valor nuevo. Desde la cola de publicación, ni siquiera entonces se
+publica al instante: cada alerta espera `python -m app.cola aprobar <id>` y sale en
+su franja, respetando el tope diario (ver [cola de publicación](cola-publicacion.md)).
 No borrar el historial para forzar una publicación: protege frente a duplicados
 y resultados ambiguos de Meta.
 

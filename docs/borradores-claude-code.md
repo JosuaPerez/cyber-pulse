@@ -10,7 +10,7 @@ bot (centinela)                          Claude Code (tarea programada)
                                                        5. escribe data/borradores/respuestas/<id>.json
                                                        6. `python -m app.borradores validar` y corrige
  7. valida con las mismas reglas que Gemini   ◄──
-    ├─ válido     → renderiza → DRY_RUN: paquete de revisión / si no: publica
+    ├─ válido     → renderiza → cola de publicación (aprobar → franja → publica)
     ├─ rechazado  → deja la corrección en la solicitud (hasta 3 intentos)
     ├─ descartado → la noticia queda descartada
     └─ sin respuesta en BORRADORES_PLAZO_SEGUNDOS → fallo con backoff; la noticia vuelve más tarde
