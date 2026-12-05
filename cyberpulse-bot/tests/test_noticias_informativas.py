@@ -50,8 +50,25 @@ def test_fuente_con_cve_no_se_elude_con_informativo():
         AnalisisAlerta(**informativa()), FUENTE + " CVE-2026-12345"))
 
 
+@pytest.mark.parametrize("tipo", ["riesgo_operativo", "regulacion"])
+def test_campanas_estudios_y_leyes_admiten_aviso_informativo(tipo):
+    a = AnalisisAlerta(**informativa(tipo_noticia=tipo))
+    assert errores_contra_fuente(a, FUENTE) == []
+
+
+def test_regulacion_siempre_es_informativa():
+    with pytest.raises(ValidationError, match="regulacion"):
+        AnalisisAlerta(**valido(tipo_noticia="regulacion"))
+
+
+def test_cve_historico_lejos_de_la_entradilla_no_bloquea_informativo():
+    relleno = " Background paragraph about the campaign." * 20
+    assert errores_contra_fuente(AnalisisAlerta(**informativa()),
+                                 FUENTE + relleno + " It once abused CVE-2017-11882.") == []
+
+
 @pytest.mark.parametrize("cambios", [
-    {"tipo_noticia": "vulnerabilidad"}, {"tipo_noticia": "riesgo_operativo"},
+    {"tipo_noticia": "vulnerabilidad"},
     {"cves": ["CVE-2026-12345"]}, {"evidencias": [HECHO]},
     {"acciones": valido()["acciones"]}, {"enfoque": "accionable"},
     {"estado_explotacion": "sin_evidencia", "evidencia_explotacion": HECHO},
