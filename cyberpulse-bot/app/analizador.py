@@ -76,7 +76,9 @@ def obtener_texto_fuente(noticia: dict) -> str:
             resp = descargar_bytes(
                 link,
                 timeout=app_config.HTTP_TIMEOUT,
-                headers={"User-Agent": "Mozilla/5.0 CyberPulse"},
+                # Sin Accept, algunos sitios (p. ej. INCIBE) tardan 40 s en responder.
+                headers={"User-Agent": "Mozilla/5.0 CyberPulse",
+                         "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"},
                 max_bytes=app_config.ARTICULO_MAX_BYTES,
                 max_redirecciones=app_config.HTTP_MAX_REDIRECCIONES,
             )

@@ -3,10 +3,12 @@ from urllib.parse import urlsplit
 from app import analizador, fuentes, http_seguro, lector_rss
 
 
-def test_allowlist_no_cambia_respecto_a_la_lista_historica():
+def test_allowlist_es_la_historica_mas_las_fuentes_de_usuario():
     assert http_seguro.HOSTS_CYBERPULSE == frozenset({
         "feeds.feedburner.com", "thehackernews.com", "bleepingcomputer.com",
         "krebsonsecurity.com", "darkreading.com", "securityweek.com", "sansec.io",
+        # Fuentes orientadas a usuarios añadidas con el ranking de noticias.
+        "incibe.es", "welivesecurity.com", "malwarebytes.com",
     })
 
 
