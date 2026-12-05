@@ -9,13 +9,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.voz_educativa import DEFAULT_MODEL, generar_escenas, ruta_marcas
 from app.subtitulos import agrupar, formato_srt, obtener_palabras, palabras_edge
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "content" / "reels" / "template.html"
+TEMPLATE_DOS_MINUTOS = ROOT / "content" / "reels" / "dos-minutos.html"
+FUENTES = ROOT / "content" / "reels" / "fuentes"
+EJEMPLO_DOS_MINUTOS = ROOT / "content" / "reels" / "ejemplos" / "sqli-login-bypass.json"
 PILOT = ROOT / "content" / "reels" / "password-reuse.json"
 
 
@@ -41,6 +44,68 @@ class Escena(BaseModel):
     accent: Literal["cyan", "amber", "violet"]
 
 
+Acento = Literal["cian", "verde", "ambar", "rojo"]
+
+
+class Bloque(BaseModel):
+    """Código o terminal. [[texto]] resalta un fragmento con el acento de la escena."""
+    model_config = ConfigDict(extra="forbid")
+
+    etiqueta: str = Field(min_length=1, max_length=40)
+    lineas: list[str] = Field(min_length=1, max_length=6)
+
+    @model_validator(mode="after")
+    def _lineas_cortas(self):
+        for linea in self.lineas:
+            if not 1 <= len(linea.replace("[[", "").replace("]]", "")) <= 64:
+                raise ValueError("Cada línea de código debe tener entre 1 y 64 caracteres visibles")
+        return self
+
+
+class Cambio(BaseModel):
+    """Petición antes y después de modificarla."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    etiqueta: str = Field(default="PETICIÓN MODIFICADA", min_length=1, max_length=40)
+    antes: str = Field(min_length=1, max_length=80)
+    despues: str = Field(min_length=1, max_length=84)
+
+
+class Estado(BaseModel):
+    """Respuesta del servidor: 200, 403, root… El color sale del acento de la escena."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    codigo: str = Field(min_length=1, max_length=8)
+    texto: str = Field(min_length=1, max_length=48)
+
+
+class EscenaDosMinutos(BaseModel):
+    """Escena del formato «en 2 minutos». En title, *palabra* se pinta con el acento."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    tipo: Literal["portada", "concepto", "codigo", "peticion", "resultado", "defensa", "cierre"]
+    label: str = Field(min_length=1, max_length=32)
+    title: str = Field(min_length=1, max_length=90)
+    sub: str = Field(default="", max_length=90)
+    narration: str = Field(min_length=1, max_length=250)
+    acento: Acento = "cian"
+    bloque: Bloque | None = None
+    cambio: Cambio | None = None
+    estado: Estado | None = None
+    puntos: list[str] | None = Field(default=None, min_length=1, max_length=3)
+
+    @model_validator(mode="after")
+    def _contenido_del_tipo(self):
+        requisitos = {"codigo": "bloque", "peticion": "cambio", "resultado": "estado",
+                      "defensa": "puntos"}
+        campo = requisitos.get(self.tipo)
+        if campo and getattr(self, campo) is None:
+            raise ValueError(f"Una escena «{self.tipo}» necesita «{campo}»")
+        if self.puntos and any(not 1 <= len(p) <= 70 for p in self.puntos):
+            raise ValueError("Cada punto debe tener entre 1 y 70 caracteres")
+        return self
+
+
 class Guion(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -48,7 +113,24 @@ class Guion(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     caption: str = Field(min_length=1, max_length=2200)
     sources: list[str] = Field(min_length=1)
-    scenes: list[Escena] = Field(min_length=2, max_length=10)
+    # clasico: piloto de tarjetas; dos_minutos: serie con código en pantalla y nivel.
+    formato: Literal["clasico", "dos_minutos"] = "clasico"
+    serie: str = Field(default="", max_length=24)
+    nivel: Literal["basico", "intermedio", "avanzado"] | None = None
+    scenes: list[EscenaDosMinutos | Escena] = Field(min_length=2, max_length=10)
+
+    @model_validator(mode="after")
+    def _formato_coherente(self):
+        tipo = EscenaDosMinutos if self.formato == "dos_minutos" else Escena
+        if any(not isinstance(scene, tipo) for scene in self.scenes):
+            raise ValueError(f"Todas las escenas deben seguir el formato {self.formato}")
+        if self.formato == "dos_minutos":
+            if not self.serie or self.nivel is None:
+                raise ValueError("El formato dos_minutos necesita serie y nivel")
+            tipos = [scene.tipo for scene in self.scenes]
+            if tipos[0] != "portada" or tipos[-1] != "cierre" or "defensa" not in tipos:
+                raise ValueError("Empieza con «portada», incluye «defensa» y termina con «cierre»")
+        return self
 
 
 def cargar_guion(path: Path) -> Guion:
@@ -70,7 +152,21 @@ def construir_preview(
         data["subtitles"] = subtitles
     # Impide cerrar el elemento script desde texto del guion.
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    if guion.formato == "dos_minutos":
+        html = TEMPLATE_DOS_MINUTOS.read_text(encoding="utf-8")
+        return html.replace("__FUENTES__", _fuentes_css()).replace("__REEL_DATA__", payload)
     return TEMPLATE.read_text(encoding="utf-8").replace("__REEL_DATA__", payload)
+
+
+def _fuentes_css() -> str:
+    """Fuentes incrustadas: el render no depende de la red ni de las fuentes del sistema."""
+    reglas = []
+    for familia, archivo in (("Space Grotesk", "space-grotesk-latin.woff2"),
+                             ("JetBrains Mono", "jetbrains-mono-regular.woff2")):
+        datos = base64.b64encode((FUENTES / archivo).read_bytes()).decode("ascii")
+        reglas.append(f"@font-face{{font-family:'{familia}';font-weight:300 700;"
+                      f"src:url(data:font/woff2;base64,{datos}) format('woff2')}}")
+    return "\n".join(reglas)
 
 
 async def generar_narracion(
@@ -148,6 +244,7 @@ def exportar(
                 try:
                     page = browser.new_page(viewport={"width": 1080, "height": 1920})
                     page.set_content(html, wait_until="load")
+                    page.evaluate("document.fonts.ready.then(() => window.renderAt(0))")
                     page.add_style_tag(content=(
                         ".stage {transform:none!important;margin:0!important;}"
                         ".controls,.note {display:none!important;}"
