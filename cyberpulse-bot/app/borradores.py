@@ -121,7 +121,8 @@ def respuesta_lista(r: Rutas, ident: str, *, ahora: float | None = None) -> bool
 
 
 # --------------------------------------------------------------- preparar ---
-def crear_solicitud(noticia: dict, r: Rutas, *, ahora: datetime | None = None) -> dict | None:
+def crear_solicitud(noticia: dict, r: Rutas, *, ahora: datetime | None = None,
+                    correccion: str | None = None, rechazos: list | None = None) -> dict | None:
     """Descarga la fuente y escribe la solicitud. Devuelve None si la noticia no sirve."""
     ahora = ahora or _ahora()
     clave = noticia["clave_historial"]
@@ -144,14 +145,46 @@ def crear_solicitud(noticia: dict, r: Rutas, *, ahora: datetime | None = None) -
         "plazo_hasta": (ahora + timedelta(seconds=config.BORRADORES_PLAZO_SEGUNDOS)).isoformat(),
         "respuesta_en": f"respuestas/{id_solicitud(clave)}.json",
         "instrucciones": ctx.instrucciones,
-        "correccion": None,
-        "rechazos": [],
+        "correccion": correccion,
+        "rechazos": list(rechazos or []),
         "contexto": {"texto": ctx.texto, "fragmentos": ctx.fragmentos,
                      "contenido": ctx.contenido, "esquema": ctx.esquema, "url": ctx.url},
     }
     _escribir_json(r.solicitudes / f"{solicitud['id']}.json", solicitud)
     extender_reserva(clave, config.BORRADORES_PLAZO_SEGUNDOS)
     logger.info("Solicitud de borrador %s creada para: %s", solicitud["id"], noticia.get("title"))
+    return solicitud
+
+
+# Campo del análisis que alimenta cada diapositiva de la variante clara.
+CAMPOS_POR_DIAPOSITIVA = {
+    "card_lo_esencial": "portada_titulo y resumen_hallazgo",
+    "card_te_afecta": "hecho_documentado",
+    "card_contexto": "detalle_analisis",
+    "card_que_hacer": "el texto de cada elemento de acciones",
+}
+
+
+def reabrir_por_desborde(noticia: dict, datos: dict, indice: int, tipo: str,
+                         r: Rutas | None = None) -> dict | None:
+    """Un borrador válido cuyo texto no cabe en la plantilla vuelve a Claude Code con
+    una corrección concreta. Cuenta como intento: al agotar el máximo, revisión manual."""
+    r = r or rutas()
+    clave = noticia["clave_historial"]
+    campo = CAMPOS_POR_DIAPOSITIVA.get(tipo, "los textos de esa diapositiva")
+    motivo = (f"El carrusel no cabe en la plantilla: la diapositiva {indice} ({tipo}) desborda. "
+              f"Acorta {campo} al menos un 25 % sin perder hechos ni atribuciones; "
+              "mantén igual el resto del JSON.")
+    if registrar_fallo(clave, motivo):
+        logger.warning("Borrador de %s desborda y agotó los intentos: revisión manual",
+                       noticia.get("title"))
+        return None
+    anterior = datos.get("alerta", datos)
+    solicitud = crear_solicitud(noticia, r, correccion=mensaje_correccion(motivo, anterior),
+                                rechazos=[{"intento": 0, "motivo": motivo}])
+    if solicitud:
+        logger.warning("Borrador %s reabierto: diapositiva %d desborda (%s)",
+                       solicitud["id"], indice, campo)
     return solicitud
 
 

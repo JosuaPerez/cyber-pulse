@@ -23,8 +23,8 @@ from app.historial_db import (
     registrar_publicacion_ambigua,
 )
 from app.lector_rss import obtener_noticia_nueva
-from app.generador import (cantidad_imagenes_esperada, generar_imagenes_carrusel,
-                           preparar_carpeta_ejecucion)
+from app.generador import (DesbordeDiapositiva, cantidad_imagenes_esperada,
+                           generar_imagenes_carrusel, preparar_carpeta_ejecucion)
 from app.meta_graph import MetaError, leer_respuesta, registrar_estado_token
 from app.publicador_x import publicar_hilo_x
 from app.revision_local import guardar_revision
@@ -500,9 +500,17 @@ def procesar_una_noticia(bot):
         )
 
         logger.info("Generando carrusel")
-        rutas_carrusel = generar_imagenes_carrusel(
-            datos_procesados, destino=preparar_carpeta_ejecucion(clave)
-        )
+        try:
+            rutas_carrusel = generar_imagenes_carrusel(
+                datos_procesados, destino=preparar_carpeta_ejecucion(clave)
+            )
+        except DesbordeDiapositiva as exc:
+            if config.IA_PROVEEDOR != "claude_code":
+                raise
+            # El borrador es válido pero no cabe: vuelve al redactor con la corrección
+            # exacta en lugar de perder la noticia (cuenta como intento).
+            borradores.reabrir_por_desborde(noticia, datos_procesados, exc.indice, exc.tipo)
+            return
         if not rutas_carrusel:
             raise RuntimeError("No se generaron imagenes para el carrusel")
         esperadas = cantidad_imagenes_esperada(meta)
