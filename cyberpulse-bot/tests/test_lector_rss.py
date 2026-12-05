@@ -25,6 +25,7 @@ def test_selector_salta_noticia_no_elegible_y_continua(monkeypatch):
     registradas = []
 
     monkeypatch.setattr(lector_rss, "FUENTES_RSS", ["https://feed.example.test"])
+    monkeypatch.setattr(lector_rss.config, "RANKING_PUNTUACION_MINIMA", -100)
     monkeypatch.setattr(
         lector_rss,
         "descargar_bytes",

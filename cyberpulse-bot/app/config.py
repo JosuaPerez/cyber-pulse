@@ -155,6 +155,20 @@ VENTANA_TEMA_REPETIDO_DIAS = _get_positive_int("VENTANA_TEMA_REPETIDO_DIAS", 7)
 # Si el bot estuvo parado y la franja pasó hace más de esto, se reprograma en vez de publicar a deshora.
 RETRASO_MAXIMO_FRANJA_MINUTOS = _get_positive_int("RETRASO_MAXIMO_FRANJA_MINUTOS", 120)
 
+def _get_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise RuntimeError(f"La variable {name} debe ser un entero.") from exc
+
+
+# Puntuación mínima del ranking (app/ranking.py) para elegir una noticia. Por debajo
+# se espera al siguiente ciclo en lugar de redactar algo poco útil para el público.
+RANKING_PUNTUACION_MINIMA = _get_int("RANKING_PUNTUACION_MINIMA", 1)
+
 INTERVALO_CICLO_SEGUNDOS = _get_positive_int("INTERVALO_CICLO_SEGUNDOS", 900)
 MAX_INTENTOS_PUBLICACION = _get_positive_int("MAX_INTENTOS_PUBLICACION", 3)
 REINTENTO_BASE_SEGUNDOS = _get_positive_int("REINTENTO_BASE_SEGUNDOS", 300)
