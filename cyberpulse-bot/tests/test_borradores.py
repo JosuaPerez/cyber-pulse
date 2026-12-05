@@ -177,6 +177,43 @@ def test_bot_en_modo_claude_code_usa_la_cola(monkeypatch, tmp_path):
     assert publicadas == [datos]
 
 
+def test_desborde_reabre_la_solicitud_con_correccion_concreta(cola, monkeypatch):
+    monkeypatch.setattr(borradores, "rutas", lambda base=None: cola)
+    datos = {"alerta": {"hecho_documentado": "texto largo"}}
+    s = borradores.reabrir_por_desborde(dict(NOTICIA), datos, 2, "card_te_afecta")
+    guardada = json.loads((cola.solicitudes / f"{s['id']}.json").read_text(encoding="utf-8"))
+    assert "diapositiva 2" in guardada["correccion"]
+    assert "hecho_documentado" in guardada["correccion"]
+    assert "texto largo" in guardada["correccion"]  # borrador anterior para editarlo
+    assert guardada["rechazos"][0]["motivo"].startswith("El carrusel no cabe")
+    assert any(e[0] == "fallo" for e in cola.eventos)
+    assert ("reserva", "acme-1") in cola.eventos
+
+
+def test_desborde_con_intentos_agotados_no_reabre(cola, monkeypatch):
+    monkeypatch.setattr(borradores, "registrar_fallo", lambda clave, error: True)
+    assert borradores.reabrir_por_desborde(dict(NOTICIA), {}, 1, "x", cola) is None
+    assert not list(cola.solicitudes.glob("*.json"))
+
+
+def test_bot_reabre_borrador_que_desborda_sin_registrar_otro_fallo(monkeypatch, tmp_path):
+    from app.generador import DesbordeDiapositiva
+    reabiertas = []
+    monkeypatch.setattr(bot_cyberpulse.config, "IA_PROVEEDOR", "claude_code")
+    monkeypatch.setattr(bot_cyberpulse, "siguiente_de_cola", lambda: (dict(NOTICIA), {"meta": {}}))
+    monkeypatch.setattr(bot_cyberpulse, "validar_paquete_publicacion", lambda d: None)
+    monkeypatch.setattr(bot_cyberpulse, "actualizar_estado", lambda *a, **k: None)
+    monkeypatch.setattr(bot_cyberpulse, "preparar_carpeta_ejecucion", lambda clave: tmp_path)
+    monkeypatch.setattr(bot_cyberpulse, "generar_imagenes_carrusel", lambda d, **k: (_ for _ in ()).throw(
+        DesbordeDiapositiva("clara", 2, "card_te_afecta")))
+    monkeypatch.setattr(bot_cyberpulse.borradores, "reabrir_por_desborde",
+                        lambda n, d, i, t: reabiertas.append((n["clave_historial"], i, t)))
+    monkeypatch.setattr(bot_cyberpulse, "registrar_fallo", lambda *a: pytest.fail("ya lo cuenta reabrir"))
+    bot = type("B", (), {"ultimo_meta_post_id": None})()
+    assert bot_cyberpulse.procesar_una_noticia(bot) is None
+    assert reabiertas == [("acme-1", 2, "card_te_afecta")]
+
+
 def test_bot_en_modo_claude_code_sin_borradores_no_hace_nada(monkeypatch):
     monkeypatch.setattr(bot_cyberpulse.config, "IA_PROVEEDOR", "claude_code")
     monkeypatch.setattr(bot_cyberpulse, "siguiente_de_cola", lambda: (None, None))

@@ -42,6 +42,8 @@ python -m app.borradores validar [ID]        # valida respuestas sin modificar n
 
 `validar` no consume intentos. Permite que Claude Code corrija su borrador antes de que el bot lo procese.
 
+Si un borrador válido no cabe en la plantilla (una diapositiva desborda al renderizar), el bot reabre la solicitud con una corrección concreta («acorta `hecho_documentado` un 25 %…») y el borrador anterior para editarlo. Cuenta como intento; al agotar `MAX_INTENTOS_PUBLICACION`, la noticia pasa a revisión manual.
+
 El bot ignora una respuesta modificada hace menos de 30 segundos, para no leer un archivo a medio escribir. Una solicitud ilegible se registra en el log y se omite sin detener las demás.
 
 ## Tarea programada sugerida

@@ -72,6 +72,14 @@ def visual_apoyo_validado(meta):
     return {"tipo": "firefox_version", "version": version}
 
 
+class DesbordeDiapositiva(ValueError):
+    """El texto validado no cabe en la plantilla; `indice` empieza en 1."""
+
+    def __init__(self, variante: str, indice: int, tipo: str):
+        super().__init__(f"La variante {variante} desborda en la diapositiva {indice}")
+        self.variante, self.indice, self.tipo = variante, indice, tipo
+
+
 def parametros_variante_alerta(meta, variante):
     """Variante explícita; no modifica educativos ni infiere datos de la noticia."""
     if meta.get("familia") == "alerta" and meta.get("editorial_version") == 3:
@@ -378,7 +386,7 @@ def generar_imagenes_carrusel(datos_ia, *, variante_alerta=None, destino=None):
                            body.scrollWidth > body.clientWidth + 1;
                 }""")
                 if overflow:
-                    raise ValueError(f"La variante {variante} desborda en la diapositiva {idx + 1}")
+                    raise DesbordeDiapositiva(variante, idx + 1, slide_config.get("type", ""))
             
             ruta_completa = carpeta / f"slide_{idx + 1}.png"
             page.screenshot(path=ruta_completa, full_page=not bool(parametros_variante))
