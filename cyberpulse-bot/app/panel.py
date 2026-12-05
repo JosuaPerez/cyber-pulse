@@ -85,7 +85,7 @@ h1{color:#55dce5;font-size:22px}
 .chip{display:inline-block;padding:2px 8px;border-radius:99px;background:#1e2d52;margin-right:6px}
 .aviso{color:#ffcf5c}
 .fila{display:flex;gap:8px;overflow-x:auto;margin:12px 0}
-.fila img{height:320px;border-radius:6px}
+.fila img,.fila video{height:320px;border-radius:6px}
 pre{white-space:pre-wrap;background:#0a1328;padding:10px;border-radius:6px}
 button{background:#55dce5;color:#080f20;border:0;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer}
 button.rechazar{background:#3a2030;color:#ffb3c1}
@@ -115,7 +115,7 @@ class Panel:
             partes.append("<div class='item'>")
             partes.append(f"<h2>#{ident} · {e(item['titulo'])}</h2><p class='meta'>"
                           f"<span class='chip'>{e(item['estado'])}</span>"
-                          f"<span class='chip'>{e(item.get('severidad') or '')}</span>")
+                          f"<span class='chip'>{e('reel' if item.get('tipo') == 'reel' else item.get('severidad') or '')}</span>")
             if item.get("programada_para"):
                 partes.append(f"programada para {e(_hora_local(item['programada_para']))}")
             partes.append("</p>")
@@ -125,7 +125,10 @@ class Panel:
                 partes.append(f"<p class='meta'>Motivo: {e(item['motivo'])}</p>")
             partes.append("<div class='fila'>")
             for nombre in _imagenes(item):
-                partes.append(f"<img loading='lazy' alt='' src='/img/{ident}/{e(nombre)}'>")
+                if nombre.endswith(".mp4"):
+                    partes.append(f"<video controls preload='metadata' src='/img/{ident}/{e(nombre)}'></video>")
+                else:
+                    partes.append(f"<img loading='lazy' alt='' src='/img/{ident}/{e(nombre)}'>")
             partes.append(f"</div><pre>{e(_caption(item))}</pre>")
             if item["estado"] == "pendiente_revision":
                 partes.append(self._formulario(ident, "aprobar", "Aprobar"))
@@ -189,7 +192,7 @@ def crear_manejador(panel: Panel):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Content-Security-Policy",
-                             "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'")
+                             "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; form-action 'self'")
             self.send_header("Cache-Control", "no-store")
             for clave, valor in r.cabeceras.items():
                 self.send_header(clave, valor)

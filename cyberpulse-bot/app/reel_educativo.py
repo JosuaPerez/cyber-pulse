@@ -11,8 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.voz_educativa import DEFAULT_MODEL, generar_escenas
-from app.subtitulos import agrupar, formato_srt, obtener_palabras
+from app.voz_educativa import DEFAULT_MODEL, generar_escenas, ruta_marcas
+from app.subtitulos import agrupar, formato_srt, obtener_palabras, palabras_edge
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "content" / "reels" / "template.html"
@@ -35,6 +35,8 @@ class Escena(BaseModel):
     narration: str = Field(min_length=1, max_length=250)
     visual: Literal["accounts", "leak", "chain", "mail", "protect", "cta"]
     cards: list[str] = Field(min_length=1, max_length=3)
+    # Subtítulo de cada tarjeta; sin él la plantilla usa los textos del piloto de contraseñas.
+    notes: list[str] | None = Field(default=None, min_length=1, max_length=3)
     detail: str = Field(min_length=1, max_length=100)
     accent: Literal["cyan", "amber", "violet"]
 
@@ -119,11 +121,17 @@ def exportar(
                 audio_path = output / "narration.mp3"
                 narration.write_audiofile(str(audio_path), logger=None)
                 audio_bytes = audio_path.read_bytes()
-                if subtitles:
+                if subtitles and provider == "edge":
+                    # Edge ya da la posición de cada palabra: sin transcripción externa.
+                    marcas = [json.loads(ruta_marcas(p).read_text(encoding="utf-8")) for p in paths]
+                    inicios = [0.0, *np.cumsum(durations).tolist()[:-1]]
+                    words = palabras_edge(marcas, inicios, narration.duration)
+                elif subtitles:
                     words = obtener_palabras(
                         audio_path, narration.duration,
                         " ".join(s.narration for s in guion.scenes),
                     )
+                if subtitles:
                     cues = agrupar(words, np.cumsum(durations).tolist())
                     (output / "subtitles.srt").write_text(formato_srt(cues), encoding="utf-8")
                     (output / "subtitles.json").write_text(

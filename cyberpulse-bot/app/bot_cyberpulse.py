@@ -9,7 +9,7 @@ from enum import Enum
 import requests
 from google import genai
 
-from app import borradores, cola, config, metricas
+from app import borradores, cola, config, metricas, reels_programados
 from app.almacenamiento_r2 import subir_imagen_publica
 from app.analizador import (ErrorAnalisis, NoticiaDescartada, analizar_noticia,
                             ServicioIATemporalmenteNoDisponible, RevisionEditorialRequerida)
@@ -141,7 +141,7 @@ class CyberPulseBot:
             
         return res.get('id')
 
-    def esperar_contenedor_finalizado(self, container_id):
+    def esperar_contenedor_finalizado(self, container_id, timeout=None):
         """Espera hasta que Meta termine de procesar un contenedor.
 
         FIX 3: registra progreso periódicamente para que quede claro que el
@@ -149,13 +149,14 @@ class CyberPulseBot:
         hasta 90s, lo que hacía parecer que el bot estaba trabado).
         """
         url = f"{self.meta_base_url}/{container_id}"
+        limite = timeout or config.META_POLL_TIMEOUT
         inicio = time.monotonic()
         espera = config.META_POLL_INTERVAL
         espera_maxima = config.META_POLL_INTERVAL * 4
 
         while True:
             transcurrido = time.monotonic() - inicio
-            if transcurrido >= config.META_POLL_TIMEOUT:
+            if transcurrido >= limite:
                 break
 
             try:
@@ -189,7 +190,7 @@ class CyberPulseBot:
                 "NO cancelar, esto es normal.",
                 container_id,
                 transcurrido,
-                config.META_POLL_TIMEOUT,
+                limite,
                 status_code,
             )
             time.sleep(espera)
@@ -198,7 +199,7 @@ class CyberPulseBot:
         logger.error(
             "Timeout esperando el contenedor Meta %s tras %s segundos",
             container_id,
-            config.META_POLL_TIMEOUT,
+            limite,
         )
         return False
 
@@ -274,17 +275,49 @@ class CyberPulseBot:
             return ResultadoPublicacion.FALLIDA
             
         creation_id = res_carousel['id']
-        
+
         if not self.esperar_contenedor_finalizado(creation_id):
             return ResultadoPublicacion.FALLIDA
 
-        actualizar_estado(
-            clave_historial,
-            "renderizada",
-            meta_creation_id=creation_id,
-            meta_publicacion_pendiente=1,
-        )
-        
+        return self._publicar_contenedor(creation_id, clave_historial)
+
+    def publicar_reel_local(self, ruta_video, caption):
+        """Sube el MP4 a R2, crea un contenedor REELS y lo publica.
+
+        Los reels no tienen fila en `publicaciones`: su estado vive en la cola.
+        """
+        self.ultimo_meta_post_id = None
+        url_publica = subir_imagen_publica(ruta_video)
+        if not url_publica:
+            return ResultadoPublicacion.FALLIDA
+        try:
+            response = self.session.post(
+                f"{self.meta_base_url}/{self.ig_user_id}/media",
+                data={"media_type": "REELS", "video_url": url_publica,
+                      "caption": caption, "share_to_feed": "true"},
+                timeout=config.HTTP_TIMEOUT,
+            )
+        except requests.RequestException as exc:
+            logger.error("Error de red al crear el contenedor del reel: %s", type(exc).__name__)
+            return ResultadoPublicacion.FALLIDA
+        res = self._respuesta_json(response, "crear contenedor de reel")
+        if not res or "id" not in res:
+            return ResultadoPublicacion.FALLIDA
+        creation_id = res["id"]
+        if not self.esperar_contenedor_finalizado(creation_id, timeout=config.META_REEL_POLL_TIMEOUT):
+            return ResultadoPublicacion.FALLIDA
+        return self._publicar_contenedor(creation_id, None)
+
+    def _publicar_contenedor(self, creation_id, clave_historial):
+        """media_publish de un contenedor ya FINISHED. Sin clave, no toca `publicaciones`."""
+        if clave_historial:
+            actualizar_estado(
+                clave_historial,
+                "renderizada",
+                meta_creation_id=creation_id,
+                meta_publicacion_pendiente=1,
+            )
+
         logger.info("Enviando orden de publicacion final a Meta")
         url_publish = f"{self.meta_base_url}/{self.ig_user_id}/media_publish"
         try:
@@ -301,30 +334,33 @@ class CyberPulseBot:
                 creation_id,
                 exc,
             )
-            registrar_publicacion_ambigua(
-                clave_historial,
-                creation_id,
-                f"Respuesta de media_publish no confirmada: {exc}",
-            )
+            if clave_historial:
+                registrar_publicacion_ambigua(
+                    clave_historial,
+                    creation_id,
+                    f"Respuesta de media_publish no confirmada: {exc}",
+                )
             return ResultadoPublicacion.AMBIGUA
 
         res_final = self._respuesta_json(response_final, "publicar carrusel")
         if res_final is None:
-            registrar_publicacion_ambigua(
-                clave_historial,
-                creation_id,
-                "Meta devolvio una respuesta HTTP o JSON no verificable",
-            )
+            if clave_historial:
+                registrar_publicacion_ambigua(
+                    clave_historial,
+                    creation_id,
+                    "Meta devolvio una respuesta HTTP o JSON no verificable",
+                )
             return ResultadoPublicacion.AMBIGUA
 
         if 'id' not in res_final:
             logger.error("Error en la publicacion final del carrusel: %s", res_final)
-            actualizar_estado(
-                clave_historial,
-                "renderizada",
-                meta_publicacion_pendiente=0,
-                ultimo_error=f"Meta rechazo media_publish: {res_final}",
-            )
+            if clave_historial:
+                actualizar_estado(
+                    clave_historial,
+                    "renderizada",
+                    meta_publicacion_pendiente=0,
+                    ultimo_error=f"Meta rechazo media_publish: {res_final}",
+                )
             return ResultadoPublicacion.FALLIDA
 
         # === A partir de aquí, Meta YA confirmó el post. ===
@@ -336,11 +372,12 @@ class CyberPulseBot:
         logger.info("Carrusel publicado. ID de post: %s", res_final['id'])
 
         try:
-            actualizar_estado(
-                clave_historial,
-                "publicada_meta",
-                meta_post_id=res_final['id'],
-            )
+            if clave_historial:
+                actualizar_estado(
+                    clave_historial,
+                    "publicada_meta",
+                    meta_post_id=res_final['id'],
+                )
         except Exception:
             # No relanzamos: el post YA está en Instagram. Si esta escritura
             # falla, procesar_una_noticia tiene un intento de respaldo usando
@@ -393,6 +430,7 @@ def ejecutar_modo_centinela():
         try:
             publicar_desde_cola(bot)
             metricas.capturar_si_activas()
+            reels_programados.ciclo()
             procesar_una_noticia(bot)
         except KeyboardInterrupt:
             logger.critical("Interrupcion manual (Ctrl+C) recibida. Deteniendo el centinela.")
@@ -415,6 +453,9 @@ def publicador_para(bot):
     """Adapta publicar_carrusel_local a la firma que espera app.cola."""
     def publicar(item, rutas, caption, datos):
         bot.ultimo_meta_post_id = None
+        if item.get("tipo") == "reel":
+            resultado = bot.publicar_reel_local(str(rutas[0]), caption)
+            return resultado.value, bot.ultimo_meta_post_id
         resultado = bot.publicar_carrusel_local(
             [str(r) for r in rutas], caption,
             clave_historial=item["clave_historial"], cantidad_esperada=len(rutas),
