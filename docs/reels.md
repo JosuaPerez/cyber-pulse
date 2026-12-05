@@ -56,3 +56,35 @@ python -m app.reels_programados procesar   # valida, renderiza y encola ya
 1. Haz `git revert` y reconstruye la imagen.
 2. La columna `tipo` queda inerte. Los reels que haya en la cola dejan de publicarse bien, así que recházalos antes: `python -m app.cola rechazar ID --motivo rollback`.
 3. Para pausar los reels sin revertir nada, pon `REELS_ACTIVOS=false`.
+
+## Formato «CyberPulse en 2 minutos» (`formato: "dos_minutos"`)
+
+Desde la versión 2 de las solicitudes, los reels nuevos usan este formato. Está pensado para un público mixto: gente que empieza y gente que ya tiene base.
+
+- **Plantilla:** `content/reels/dos-minutos.html`, con la identidad nocturna, la cabecera de serie («SQLi · EN 2 MINUTOS») con barra de progreso y la etiqueta de nivel.
+- **Fuentes:** Space Grotesk y JetBrains Mono, incrustadas desde `content/reels/fuentes/` (licencia OFL).
+- **Escenas por tipo:**
+
+  | Tipo | Contenido obligatorio |
+  | --- | --- |
+  | `portada` | — |
+  | `concepto` | — |
+  | `codigo` | `bloque`: hasta 6 líneas de 64 caracteres |
+  | `peticion` | `cambio`: antes y después |
+  | `resultado` | `estado`: código y texto |
+  | `defensa` | `puntos` |
+  | `cierre` | — |
+
+  El guion empieza con `portada`, incluye `defensa` y termina con `cierre`.
+- **Resaltado:** `*palabra*` resalta en el titular y `[[fragmento]]` en el código.
+- **Narración:** 260 palabras como máximo, unos 100 segundos.
+- **Ética:** se rechazan las IP públicas en el código y las peticiones. Solo se admiten rangos privados o de documentación.
+- **Temario:** `app/temario.py`, con 40 temas en 7 categorías y 3 niveles. Sustituye a `temas_educativos.py` para los reels; los carruseles educativos siguen usando este último.
+- **Ejemplo y reel de prueba:** `content/reels/ejemplos/sqli-login-bypass.json`.
+
+  ```bash
+  python -m app.reel_educativo --script content/reels/ejemplos/sqli-login-bypass.json --export --subtitles
+  ```
+
+- **Solicitudes antiguas:** las que siguen abiertas y sin respuesta se actualizan solas al formato nuevo (`actualizar_solicitudes`). El formato clásico sigue siendo válido para guiones anteriores.
+- **Rollback:** `git revert`. Las solicitudes de la versión 2 piden `dos_minutos`, así que tras revertir conviene borrar las que sigan abiertas en `data/borradores/reels/solicitudes/`.

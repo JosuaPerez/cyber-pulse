@@ -1,0 +1,107 @@
+{
+  "id": "sqli-login-bypass",
+  "title": "Inyección SQL en un login, en 2 minutos",
+  "formato": "dos_minutos",
+  "serie": "SQLi",
+  "nivel": "basico",
+  "caption": "Una comilla y un OR 1=1 bastan para saltarse un login mal programado.\n\nTe explico paso a paso cómo funciona la inyección SQL y cómo se evita, en un laboratorio de práctica. Si empiezas, quédate con la idea de dato frente a instrucción; si ya programas, revisa que todas tus consultas sean parametrizadas.\n\nPractica solo en entornos propios o laboratorios como la Web Security Academy de PortSwigger o DVWA.\n\nFuentes: OWASP y PortSwigger Web Security Academy.\n\n¿Qué ataque quieres que explique en el próximo reel?\n\n#CyberPulse #Ciberseguridad #SQLInjection #HackingEtico #AppSec #DesarrolloSeguro",
+  "sources": [
+    "https://owasp.org/www-community/attacks/SQL_Injection",
+    "https://portswigger.net/web-security/sql-injection",
+    "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+  ],
+  "scenes": [
+    {
+      "tipo": "portada",
+      "label": "SQLi · laboratorio",
+      "title": "Inyección *SQL*",
+      "sub": "¿sabes cómo funciona?",
+      "narration": "La inyección SQL lleva más de veinte años entre los fallos web más conocidos. Te la explico en dos minutos, en un laboratorio de práctica.",
+      "acento": "rojo"
+    },
+    {
+      "tipo": "concepto",
+      "label": "¿Qué es?",
+      "title": "Tu login le pregunta a una *base de datos*",
+      "narration": "Cuando inicias sesión, la aplicación arma una consulta con lo que escribes: busca un usuario con ese nombre y esa contraseña.",
+      "acento": "cian",
+      "bloque": {
+        "etiqueta": "Consulta en el servidor",
+        "lineas": ["SELECT * FROM usuarios", "WHERE user = '[[ana]]'", "AND pass = '[[1234]]';"]
+      }
+    },
+    {
+      "tipo": "codigo",
+      "label": "El fallo",
+      "title": "Pega tu texto *tal cual* en la consulta",
+      "narration": "El problema aparece cuando el código pega tu texto directamente dentro de la consulta. Lo que escribes deja de ser un dato y puede convertirse en parte de la instrucción.",
+      "acento": "ambar",
+      "bloque": {
+        "etiqueta": "Código vulnerable",
+        "lineas": [
+          "q = \"SELECT * FROM usuarios WHERE \"",
+          "q += \"user = '\" + [[usuario]] + \"' \"",
+          "q += \"AND pass = '\" + [[clave]] + \"'\""
+        ]
+      }
+    },
+    {
+      "tipo": "peticion",
+      "label": "El bypass",
+      "title": "Cambio el usuario por *' OR 1=1 -- -*",
+      "narration": "En el laboratorio, escribo en el campo de usuario: comilla, OR uno igual a uno, y dos guiones.",
+      "acento": "rojo",
+      "cambio": {
+        "antes": "user=ana&pass=1234",
+        "despues": "user=[[' OR 1=1 -- -]]&pass=x"
+      }
+    },
+    {
+      "tipo": "codigo",
+      "label": "La consulta queda así",
+      "title": "*OR 1=1* siempre es verdadero",
+      "narration": "La comilla cierra el texto, OR uno igual a uno hace que la condición siempre se cumpla, y los guiones convierten el resto en un comentario. La contraseña ya no se comprueba.",
+      "acento": "ambar",
+      "bloque": {
+        "etiqueta": "Consulta resultante",
+        "lineas": ["SELECT * FROM usuarios", "WHERE user = '' [[OR 1=1]]", "[[-- -']] AND pass = 'x';"]
+      }
+    },
+    {
+      "tipo": "resultado",
+      "label": "Resultado",
+      "title": "Entra como el *primer usuario* de la tabla",
+      "narration": "La base devuelve todas las filas y la aplicación inicia sesión con la primera. En muchos laboratorios, esa primera cuenta es la del administrador.",
+      "acento": "rojo",
+      "estado": {"codigo": "200", "texto": "Sesión iniciada como admin"}
+    },
+    {
+      "tipo": "defensa",
+      "label": "Cómo se evita",
+      "title": "Consultas *parametrizadas*",
+      "narration": "La defensa es usar consultas parametrizadas: la instrucción queda fija y tu texto viaja aparte, siempre como dato. Súmale permisos mínimos para la base y contraseñas guardadas con hash.",
+      "acento": "verde",
+      "bloque": {
+        "etiqueta": "Código seguro",
+        "lineas": [
+          "cur.execute(",
+          "  \"SELECT * FROM usuarios WHERE user = [[%s]]\",",
+          "  ([[usuario]],))"
+        ]
+      },
+      "puntos": [
+        "La consulta y los datos viajan por separado",
+        "Permisos mínimos para el usuario de la base",
+        "Contraseñas con hash, nunca en texto plano"
+      ]
+    },
+    {
+      "tipo": "cierre",
+      "label": "Practica sin riesgo",
+      "title": "Pruébalo en un *laboratorio*",
+      "sub": "Web Security Academy · DVWA",
+      "narration": "Practica solo en laboratorios como la Web Security Academy de PortSwigger o DVWA. Guarda este reel y dime en comentarios qué ataque quieres que explique después.",
+      "acento": "cian"
+    }
+  ]
+}

@@ -5,12 +5,14 @@ import sqlite3
 import pytest
 
 from app import bot_cyberpulse, cola, config, historial_db, reels_programados
-from app.reel_educativo import PILOT
+from app.reel_educativo import EJEMPLO_DOS_MINUTOS, PILOT
 from app.subtitulos import ErrorSubtitulos, palabras_edge
 from test_bot_cyberpulse import RespuestaMeta, SesionMeta, _bot_meta
 from test_cola import BOGOTA, encolar, entorno, local  # noqa: F401  (fixture reutilizada)
 
 GUION = json.loads(PILOT.read_text(encoding="utf-8"))
+# Las solicitudes piden el formato dos_minutos; el ejemplo hace de respuesta válida.
+NUEVO = {**json.loads(EJEMPLO_DOS_MINUTOS.read_text(encoding="utf-8")), "id": "password-reuse"}
 
 
 def guion(**cambios):
@@ -22,7 +24,7 @@ def guion(**cambios):
 @pytest.fixture
 def reels(entorno, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(config, "FRANJAS_REELS", ((1, 12, 0), (3, 12, 0)))
-    monkeypatch.setattr(reels_programados, "TEMAS_EDUCATIVOS",
+    monkeypatch.setattr(reels_programados, "TEMARIO_REELS",
                         [{"id": "password-reuse", "brief": "b"}, {"id": "tema-dos", "brief": "b"},
                          {"id": "tema-tres", "brief": "b"}])
     return reels_programados.rutas(tmp_path / "borradores-reels"), entorno
@@ -41,7 +43,8 @@ def test_pide_como_maximo_dos_guiones(reels):
     assert reels_programados.preparar_solicitud(r, db) is None
     solicitud = json.loads((r.solicitudes / "password-reuse.json").read_text(encoding="utf-8"))
     assert solicitud["tipo"] == "reel" and "properties" in solicitud["esquema"]
-    assert "150 palabras" in solicitud["instrucciones"]
+    assert "260 palabras" in solicitud["instrucciones"]
+    assert solicitud["formato"] == "dos_minutos" and solicitud["ejemplo"]["formato"] == "dos_minutos"
 
 
 # -------------------------------------------------------------- validación ---
@@ -78,14 +81,14 @@ def test_notes_debe_acompanar_a_cards():
 def test_respuesta_valida_se_renderiza_y_encola_con_revision(reels):
     r, db = reels
     reels_programados.preparar_solicitud(r, db)
-    (r.respuestas / "password-reuse.json").write_text(json.dumps(GUION), encoding="utf-8")
+    (r.respuestas / "password-reuse.json").write_text(json.dumps(NUEVO), encoding="utf-8")
     assert reels_programados.procesar_respuestas(r, render=render_falso, db_path=db) == 1
     item = cola.listar(db_path=db)[0]
     assert item["tipo"] == "reel" and item["estado"] == "pendiente_revision"
     assert item["clave_historial"] == "reel:password-reuse" and "revisión obligatoria" in item["aviso"]
     rutas, caption, datos = cola.cargar_paquete(item)
     assert [p.name for p in rutas] == [reels_programados.VIDEO]
-    assert caption == GUION["caption"] and datos["id"] == "password-reuse"
+    assert caption == NUEVO["caption"] and datos["id"] == "password-reuse"
     assert historial_db.tema_ya_usado("reel:password-reuse", db)
     assert not list(r.solicitudes.glob("*.json")) and not list(r.respuestas.glob("*.json"))
 
@@ -106,7 +109,7 @@ def test_respuesta_invalida_pide_correccion_y_se_abandona_al_tercer_intento(reel
 def test_fallo_de_render_se_reintenta(reels):
     r, db = reels
     reels_programados.preparar_solicitud(r, db)
-    (r.respuestas / "password-reuse.json").write_text(json.dumps(GUION), encoding="utf-8")
+    (r.respuestas / "password-reuse.json").write_text(json.dumps(NUEVO), encoding="utf-8")
 
     def falla(guion, carpeta):
         raise RuntimeError("edge caído")
@@ -126,7 +129,7 @@ def test_ciclo_desactivado_no_hace_nada(monkeypatch):
 def test_reel_aprobado_sale_martes_o_jueves_a_mediodia(reels):
     r, db = reels
     reels_programados.preparar_solicitud(r, db)
-    (r.respuestas / "password-reuse.json").write_text(json.dumps(GUION), encoding="utf-8")
+    (r.respuestas / "password-reuse.json").write_text(json.dumps(NUEVO), encoding="utf-8")
     reels_programados.procesar_respuestas(r, render=render_falso, db_path=db)
     item = cola.listar(db_path=db)[0]
     # 2026-12-04 es viernes: la siguiente franja es el martes 8 a las 12:00 (-05:00).
@@ -209,3 +212,64 @@ def test_publicador_de_cola_despacha_reels(monkeypatch):
     publicar = bot_cyberpulse.publicador_para(bot)
     assert publicar({"tipo": "reel", "clave_historial": "reel:x"}, ["v.mp4"], "c", {}) == ("fallida", None)
     assert llamadas == [("v.mp4", "c")]
+
+
+# ------------------------------------------------------ formato dos_minutos ---
+def nuevo(**cambios):
+    datos = json.loads(json.dumps(NUEVO))
+    datos.update(cambios)
+    return datos
+
+
+def test_ejemplo_dos_minutos_es_valido_y_usa_su_plantilla():
+    from app.reel_educativo import construir_preview
+    g = reels_programados.validar_guion(json.dumps(NUEVO), "password-reuse", formato="dos_minutos")
+    html = construir_preview(g, [4.0] * len(g.scenes))
+    assert "EN 2 MINUTOS" in html and "__FUENTES__" not in html and "@font-face" in html
+
+
+def test_solicitud_dos_minutos_rechaza_el_formato_clasico():
+    with pytest.raises(ValueError, match="formato debe ser"):
+        reels_programados.validar_guion(json.dumps(GUION), "password-reuse", formato="dos_minutos")
+
+
+@pytest.mark.parametrize("mutar,mensaje", [
+    (lambda d: d["scenes"].pop(), "cierre"),
+    (lambda d: d["scenes"].__setitem__(6, {**d["scenes"][6], "tipo": "concepto"}), "defensa"),
+    (lambda d: d["scenes"][3].pop("cambio"), "cambio"),
+    (lambda d: d.pop("nivel"), "nivel"),
+    (lambda d: d["scenes"][1]["bloque"]["lineas"].append("x" * 65), "64"),
+])
+def test_estructura_dos_minutos(mutar, mensaje):
+    datos = nuevo()
+    mutar(datos)
+    with pytest.raises(ValueError, match=mensaje):
+        reels_programados.validar_guion(json.dumps(datos), "password-reuse")
+
+
+def test_rechaza_ips_publicas_y_admite_laboratorio():
+    datos = nuevo()
+    datos["scenes"][1]["bloque"]["lineas"] = ["nmap -sV 10.10.10.5", "curl http://192.0.2.10/"]
+    reels_programados.validar_guion(json.dumps(datos), "password-reuse")
+    datos["scenes"][1]["bloque"]["lineas"] = ["nmap -sV 8.8.8.8"]
+    with pytest.raises(ValueError, match="8.8.8.8"):
+        reels_programados.validar_guion(json.dumps(datos), "password-reuse")
+
+
+def test_solicitudes_antiguas_se_actualizan_sin_tocar_las_respondidas(reels):
+    r, db = reels
+    (r.solicitudes / "vieja.json").write_text(json.dumps({"id": "vieja", "intentos": 1}), encoding="utf-8")
+    (r.solicitudes / "respondida.json").write_text(json.dumps({"id": "respondida"}), encoding="utf-8")
+    (r.respuestas / "respondida.json").write_text("{}", encoding="utf-8")
+    assert reels_programados.actualizar_solicitudes(r) == 1
+    vieja = json.loads((r.solicitudes / "vieja.json").read_text(encoding="utf-8"))
+    assert vieja["formato"] == "dos_minutos" and vieja["intentos"] == 1
+    assert "formato" not in json.loads((r.solicitudes / "respondida.json").read_text(encoding="utf-8"))
+    assert reels_programados.actualizar_solicitudes(r) == 0
+
+
+def test_temario_variado_y_con_niveles():
+    from app.temario import TEMARIO_REELS
+    assert len(TEMARIO_REELS) >= 40
+    assert {t["nivel"] for t in TEMARIO_REELS} == {"basico", "intermedio", "avanzado"}
+    assert len({t["categoria"] for t in TEMARIO_REELS}) >= 6

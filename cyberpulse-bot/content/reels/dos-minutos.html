@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberPulse · En 2 minutos</title>
+<style>
+__FUENTES__
+* { box-sizing:border-box; }
+body { margin:0; background:#050912; color:#eef4ff; font-family:'Space Grotesk',Arial,sans-serif; }
+.stage { --acento:#55dce5; width:1080px; height:1920px; position:relative; overflow:hidden;
+  background:radial-gradient(1200px 900px at 100% 0%,#0f2a4a66,transparent 70%),radial-gradient(900px 700px at 0% 100%,#0b1f3a55,transparent 70%),#080f20; }
+#particulas { position:absolute; inset:0; pointer-events:none; }
+.mono { font-family:'JetBrains Mono',ui-monospace,monospace; }
+header { position:absolute; top:128px; left:85px; right:115px; display:flex; align-items:center; justify-content:space-between; }
+.marca { display:flex; align-items:center; gap:16px; font-size:38px; font-weight:700; letter-spacing:-1px; }
+.marca svg { width:56px; height:56px; color:#55dce5; }
+.nivel { font-size:24px; letter-spacing:3px; padding:10px 20px; border:2px solid currentColor; border-radius:999px; background:#ffffff08; }
+.serie { position:absolute; top:236px; left:85px; right:115px; }
+.serie span { font-size:28px; letter-spacing:5px; color:#a9bad6; }
+.barra { margin-top:18px; height:6px; background:#ffffff14; border-radius:6px; overflow:hidden; }
+.barra i { display:block; height:100%; width:0; background:var(--acento); }
+#contenido { position:absolute; top:340px; left:85px; right:115px; height:1080px; display:flex; flex-direction:column; justify-content:center; }
+#interior { display:flex; flex-direction:column; gap:40px; transform-origin:top left; }
+.rotulo { align-self:flex-start; font-size:28px; letter-spacing:4px; color:var(--acento); font-weight:400; }
+h1 { margin:0; font-size:86px; line-height:1.06; letter-spacing:-3px; font-weight:700; }
+.portada h1 { font-size:124px; line-height:1.0; letter-spacing:-5px; }
+h1 em { font-style:normal; color:var(--acento); }
+.sub { margin:-12px 0 0; font-size:46px; line-height:1.25; color:#c3d0e6; font-weight:500; }
+.portada .sub { font-size:58px; color:#eef4ff; }
+.bloque { border:1px solid #24365f; background:#0b1428e6; border-radius:22px; padding:28px 32px; }
+.bloque small { display:block; font-size:22px; letter-spacing:3px; color:#8fa3c4; margin-bottom:18px; }
+.bloque code { display:block; font-size:var(--codigo,36px); line-height:1.55; color:#dbe6f7; white-space:pre; }
+mark { background:color-mix(in srgb,var(--acento) 22%,transparent); color:var(--acento); padding:0 6px; border-radius:6px; }
+.cambio { display:flex; flex-direction:column; gap:16px; }
+.cambio .fila { display:flex; gap:20px; align-items:baseline; }
+.cambio .fila b { flex:none; width:150px; font-size:22px; letter-spacing:3px; color:#8fa3c4; font-weight:400; }
+.cambio .antes code { color:#7f8fab; text-decoration:line-through; text-decoration-color:#ff6b6b99; }
+.cambio .flecha { color:var(--acento); font-size:34px; padding-left:170px; line-height:1; }
+.estado { display:flex; align-items:center; gap:30px; padding:26px 32px; border:2px solid var(--acento); border-radius:22px; background:color-mix(in srgb,var(--acento) 10%,#080f20); }
+.estado strong { font-size:96px; line-height:1; color:var(--acento); }
+.estado span { font-size:40px; line-height:1.25; }
+.puntos { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:22px; }
+.puntos li { display:flex; gap:22px; align-items:flex-start; font-size:40px; line-height:1.3; }
+.puntos li::before { content:"✓"; flex:none; color:#5be49b; font-weight:700; }
+.cta { align-self:flex-start; margin-top:10px; font-size:30px; letter-spacing:2px; color:#080f20; background:#55dce5; padding:16px 28px; border-radius:999px; }
+.narration { position:absolute; left:85px; right:115px; bottom:325px; font-size:32px; line-height:1.45; color:#e6edfa; border-left:4px solid var(--acento); padding:12px 0 12px 25px; background:#080f20cc; }
+.narration.subtitles { height:150px; display:flex; justify-content:center; align-items:center; font-size:48px; line-height:1.25; font-weight:700; text-align:center; padding:18px 26px; background:#080f20; border:1px solid #ffffff22; border-left:1px solid #ffffff22; border-radius:18px; }
+.subtitles span.current { color:var(--acento); }
+.subtitles.empty { border-color:transparent; background:transparent; }
+footer { position:absolute; bottom:245px; left:85px; right:115px; display:flex; justify-content:space-between; color:#9bb1d0; font-size:24px; letter-spacing:1px; }
+.controls { position:fixed; z-index:4; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:12px; padding:12px; background:#152138ee; border-radius:14px; }
+button { color:white; background:#253b5e; border:1px solid #6681a4; border-radius:9px; padding:10px 16px; cursor:pointer; font-size:15px; }
+.note { position:fixed; top:10px; right:10px; color:#adbed9; font-size:12px; z-index:3; }
+@media(max-width:1080px) { .stage { transform-origin:top left; } }
+</style>
+<main class="stage">
+  <canvas id="particulas" width="1080" height="1920"></canvas>
+  <header><div class="marca"><svg viewBox="0 0 60 60" fill="none"><path d="M2 30h12l8-18 13 36 8-18h15" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>CyberPulse</div><span class="nivel mono" id="nivel"></span></header>
+  <div class="serie"><span class="mono" id="serie"></span><div class="barra"><i id="progress"></i></div></div>
+  <section id="contenido"><div id="interior"></div></section>
+  <div class="narration" id="narration"></div>
+  <footer class="mono"><span>@cyberpulse89</span><span id="counter"></span></footer>
+</main>
+<div class="note">VISTA PREVIA · BORRADOR</div>
+<nav class="controls"><button id="play">Reproducir</button><button id="pause">Pausar</button><button id="restart">Reiniciar</button></nav>
+<script>
+const reel = __REEL_DATA__;
+const acentos = {cian:'#55dce5',verde:'#5be49b',ambar:'#ffbf69',rojo:'#ff6b6b'};
+const niveles = {basico:['BÁSICO','#5be49b'],intermedio:['INTERMEDIO','#ffbf69'],avanzado:['AVANZADO','#ff6b6b']};
+const stage = document.querySelector('.stage');
+let playing = false, elapsed = 0, last = 0, active = -1;
+const total = reel.scenes.reduce((sum,scene)=>sum+scene.duration,0);
+const audio = reel.audio ? new Audio(reel.audio) : null;
+
+function el(tag, cls, text) { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; }
+// *palabra* en titulares y [[fragmento]] en código se pintan con el acento.
+function marcado(node, text, re, tag) {
+  String(text).split(re).forEach((part,i)=>{ if(!part)return; node.append(i%2?el(tag,'',part):document.createTextNode(part)); });
+  return node;
+}
+// El código no se parte: la letra se ajusta a la línea más larga del bloque (24–40 px).
+function tamanoCodigo(lineas, ancho) {
+  const largo=Math.max(...lineas.map(l=>l.replace(/\[\[|\]\]/g,'').length));
+  return Math.max(24, Math.min(40, Math.floor(ancho/(largo*0.62))));
+}
+function codigo(text) { return marcado(el('code','mono'), text, /\[\[(.+?)\]\]/, 'mark'); }
+
+function particulas() {
+  // Semilla fija: el mismo reel siempre dibuja el mismo fondo.
+  const ctx=document.getElementById('particulas').getContext('2d'); let s=7;
+  const r=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+  for(let i=0;i<90;i++){ ctx.fillStyle=`rgba(85,220,229,${0.08+r()*0.25})`; ctx.beginPath(); ctx.arc(r()*1080,r()*1920,1+r()*2.2,0,Math.PI*2); ctx.fill(); }
+}
+
+function ajustar() {
+  const caja=document.getElementById('contenido'), interior=document.getElementById('interior');
+  let z=1; interior.style.zoom=1;
+  while(interior.getBoundingClientRect().height>caja.clientHeight && z>0.7){ z-=0.05; interior.style.zoom=z; }
+}
+
+function renderScene(index) {
+  active=index;
+  const scene=reel.scenes[index];
+  stage.style.setProperty('--acento',acentos[scene.acento]||acentos.cian);
+  document.getElementById('counter').textContent=`${String(index+1).padStart(2,'0')} / ${String(reel.scenes.length).padStart(2,'0')}`;
+  document.getElementById('contenido').className=scene.tipo;
+  const interior=document.getElementById('interior'); interior.replaceChildren();
+  interior.append(el('span','rotulo mono',scene.label.toUpperCase()));
+  interior.append(marcado(el('h1'), scene.title, /\*(.+?)\*/, 'em'));
+  if(scene.sub) interior.append(el('p','sub',scene.sub));
+  if(scene.bloque){ const b=el('div','bloque'); b.style.setProperty('--codigo',tamanoCodigo(scene.bloque.lineas,812)+'px'); b.append(el('small','mono',scene.bloque.etiqueta.toUpperCase())); scene.bloque.lineas.forEach(l=>b.append(codigo(l))); interior.append(b); }
+  if(scene.cambio){
+    const b=el('div','bloque cambio'); b.style.setProperty('--codigo',tamanoCodigo([scene.cambio.antes,scene.cambio.despues],642)+'px'); b.append(el('small','mono',scene.cambio.etiqueta.toUpperCase()));
+    const antes=el('div','fila antes'); antes.append(el('b','mono','ANTES'),codigo(scene.cambio.antes));
+    const despues=el('div','fila'); despues.append(el('b','mono','DESPUÉS'),codigo(scene.cambio.despues));
+    b.append(antes, el('div','flecha','↓'), despues); interior.append(b);
+  }
+  if(scene.estado){ const e=el('div','estado'); e.append(el('strong','mono',scene.estado.codigo), el('span','',scene.estado.texto)); interior.append(e); }
+  if(scene.puntos){ const ul=el('ul','puntos'); scene.puntos.forEach(p=>ul.append(el('li','',p))); interior.append(ul); }
+  if(scene.tipo==='cierre') interior.append(el('span','cta mono','GUÁRDALO · SÍGUENOS PARA MÁS'));
+  if(!reel.subtitles) document.getElementById('narration').textContent=scene.narration;
+  ajustar();
+}
+function seek(seconds) {
+  elapsed=Math.max(0,Math.min(total,seconds));
+  let end=0,index=reel.scenes.length-1;
+  for(let i=0;i<reel.scenes.length;i++){end+=reel.scenes[i].duration;if(elapsed<end){index=i;break;}}
+  if(index!==active) renderScene(index);
+  document.getElementById('progress').style.width=`${(index+1)/reel.scenes.length*100}%`;
+  if(reel.subtitles) renderSubtitle(elapsed);
+}
+function renderSubtitle(t) {
+  const node=document.getElementById('narration');
+  node.classList.add('subtitles');
+  const cue=reel.subtitles.find(c=>c.start<=t&&t<c.end);
+  node.classList.toggle('empty',!cue);
+  const line=document.createElement('div');
+  if(cue)for(const [i,word] of cue.words.entries()) {
+    if(i)line.append(document.createTextNode(' '));
+    const span=document.createElement('span');span.textContent=word.text;
+    if(word.start<=t&&t<word.end)span.className='current';
+    line.append(span);
+  }
+  node.replaceChildren(line);
+}
+function fit(){ const scale=Math.min(innerWidth/1080,(innerHeight-90)/1920); stage.style.transform=`scale(${scale})`; stage.style.marginLeft=`${Math.max(0,(innerWidth-1080*scale)/2)}px`; }
+document.getElementById('play').onclick=async()=>{if(elapsed>=total)seek(0);if(audio){audio.currentTime=elapsed;try{await audio.play();}catch{document.querySelector('.note').textContent='No se pudo reproducir el audio. Reinicia e inténtalo de nuevo.';return;}} playing=true;last=performance.now();};
+document.getElementById('pause').onclick=()=>{playing=false;audio?.pause();};
+document.getElementById('restart').onclick=()=>{playing=false;audio?.pause();if(audio)audio.currentTime=0;seek(0);};
+function tick(now){if(playing){seek(audio?audio.currentTime:elapsed+(now-last)/1000);if(elapsed>=total){playing=false;audio?.pause();}}last=now;requestAnimationFrame(tick);}
+const nivel=niveles[reel.nivel]||niveles.basico;
+document.getElementById('nivel').textContent=nivel[0]; document.getElementById('nivel').style.color=nivel[1];
+document.getElementById('serie').textContent=`${reel.serie.toUpperCase()} · EN 2 MINUTOS`;
+particulas();
+window.renderScene=renderScene;
+window.renderAt=seek;
+// Con las fuentes ya cargadas se vuelve a medir el ajuste de la escena visible.
+document.fonts.ready.then(()=>{active=-1;seek(elapsed);});
+window.reelReady=true;
+if(!audio)document.querySelector('.note').textContent='VISTA PREVIA SIN VOZ · TIEMPOS ESTIMADOS';
+seek(0);fit();addEventListener('resize',fit);requestAnimationFrame(tick);
+</script>
+</html>
