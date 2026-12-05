@@ -132,6 +132,30 @@ def _get_franjas() -> tuple[tuple[int, int], ...]:
     return tuple(sorted(franjas))
 
 
+_DIAS_SEMANA = {"lun": 0, "mar": 1, "mie": 2, "mié": 2, "jue": 3, "vie": 4, "sab": 5, "sáb": 5, "dom": 6}
+
+
+def _get_franjas_reels() -> tuple[tuple[int, int, int], ...]:
+    """FRANJAS_REELS="mar 12:00,jue 12:00" -> ((1, 12, 0), (3, 12, 0)): (día ISO-1, hora, minuto)."""
+    texto = os.getenv("FRANJAS_REELS", "mar 12:00,jue 12:00")
+    franjas = set()
+    for parte in texto.split(","):
+        parte = parte.strip().lower()
+        if not parte:
+            continue
+        try:
+            dia, hora_txt = parte.split()
+            hora, minuto = (int(x) for x in hora_txt.split(":"))
+            franjas.add((_DIAS_SEMANA[dia[:3]], hora, minuto))
+        except (ValueError, KeyError) as exc:
+            raise RuntimeError(f"Franja inválida en FRANJAS_REELS: {parte!r} (usa «mar 12:00»)") from exc
+        if not (0 <= hora < 24 and 0 <= minuto < 60):
+            raise RuntimeError(f"Franja fuera de rango en FRANJAS_REELS: {parte!r}")
+    if not franjas:
+        raise RuntimeError("FRANJAS_REELS necesita al menos una franja «día HH:MM».")
+    return tuple(sorted(franjas))
+
+
 def _get_zona_horaria() -> timezone:
     """Desfase fijo ±HH:MM (sin base de datos de zonas horarias, que falta en Windows)."""
     texto = os.getenv("ZONA_HORARIA_PUBLICACION", "-05:00").strip()
@@ -156,6 +180,12 @@ TOPE_DIARIO_PUBLICACIONES = _get_positive_int("TOPE_DIARIO_PUBLICACIONES", 1)
 VENTANA_TEMA_REPETIDO_DIAS = _get_positive_int("VENTANA_TEMA_REPETIDO_DIAS", 7)
 # Si el bot estuvo parado y la franja pasó hace más de esto, se reprograma en vez de publicar a deshora.
 RETRASO_MAXIMO_FRANJA_MINUTOS = _get_positive_int("RETRASO_MAXIMO_FRANJA_MINUTOS", 120)
+# Reels educativos: el bot pide guiones a Claude Code, renderiza con edge-tts y los
+# encola (siempre con revisión) en sus propias franjas semanales.
+REELS_ACTIVOS = _get_bool("REELS_ACTIVOS", True)
+FRANJAS_REELS = _get_franjas_reels()
+# Meta tarda más en procesar un vídeo que una imagen.
+META_REEL_POLL_TIMEOUT = _get_positive_int("META_REEL_POLL_TIMEOUT", 600)
 
 def _get_int(name: str, default: int) -> int:
     value = os.getenv(name)

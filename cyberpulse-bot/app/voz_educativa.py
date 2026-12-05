@@ -99,22 +99,45 @@ async def generar_escenas(
             settings.update(model=model, style=style)
         digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:20]
         path = folder / f"voice-{index:02}-{digest}.{'wav' if provider == 'gemini' else 'mp3'}"
-        if not path.exists() or path.stat().st_size == 0:
-            if provider == "gemini":
-                data = await asyncio.to_thread(sintetizar_gemini, text, voice, model, style)
-                path.write_bytes(data)
-            else:
-                import edge_tts
-
-                try:
-                    await edge_tts.Communicate(text, voice, rate="+0%").save(str(path))
-                except Exception:
-                    # Evita reutilizar una respuesta parcial tras un fallo de conexión.
-                    if path.exists():
-                        path.unlink()
-                    raise ErrorVoz(
-                        "Edge TTS rechazó la narración. Usa --provider gemini "
-                        "con GEMINI_API_KEY, o --silent para revisar el diseño."
-                    ) from None
+        marcas = ruta_marcas(path)
+        falta = not path.exists() or path.stat().st_size == 0
+        if provider == "gemini" and falta:
+            data = await asyncio.to_thread(sintetizar_gemini, text, voice, model, style)
+            path.write_bytes(data)
+        elif provider == "edge" and (falta or not marcas.exists()):
+            try:
+                audio, palabras = await sintetizar_edge(text, voice)
+            except Exception:
+                raise ErrorVoz(
+                    "Edge TTS rechazó la narración. Usa --provider gemini "
+                    "con GEMINI_API_KEY, o --silent para revisar el diseño."
+                ) from None
+            # Se escriben solo tras recibir la respuesta completa: nunca queda un audio parcial.
+            path.write_bytes(audio)
+            marcas.write_text(json.dumps(palabras, ensure_ascii=False), encoding="utf-8")
         paths.append(path)
     return paths
+
+
+def ruta_marcas(audio: Path) -> Path:
+    """Marcas de palabra de Edge junto al audio: voice-00-<hash>.words.json."""
+    return audio.with_suffix(".words.json")
+
+
+async def sintetizar_edge(text: str, voice: str) -> tuple[bytes, list[dict]]:
+    """Audio MP3 y marcas por palabra ({text, start, end} en segundos) de Edge TTS."""
+    import edge_tts
+
+    audio = bytearray()
+    palabras = []
+    comunicador = edge_tts.Communicate(text, voice, rate="+0%", boundary="WordBoundary")
+    async for trozo in comunicador.stream():
+        if trozo["type"] == "audio":
+            audio.extend(trozo["data"])
+        elif trozo["type"] == "WordBoundary":
+            inicio = trozo["offset"] / 1e7  # unidades de 100 ns
+            palabras.append({"text": trozo["text"], "start": round(inicio, 3),
+                             "end": round(inicio + trozo["duration"] / 1e7, 3)})
+    if not audio:
+        raise ErrorVoz("Edge TTS no devolvió audio.")
+    return bytes(audio), palabras

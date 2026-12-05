@@ -78,6 +78,11 @@ def inicializar(db_path=None) -> None:
         conexion.execute(
             "CREATE INDEX IF NOT EXISTS idx_cola_estado ON cola_publicacion (estado, programada_para)"
         )
+        columnas = {f[1] for f in conexion.execute("PRAGMA table_info(cola_publicacion)")}
+        if "tipo" not in columnas:
+            # Migración aditiva: lo existente son carruseles.
+            conexion.execute("ALTER TABLE cola_publicacion ADD COLUMN tipo TEXT NOT NULL "
+                             "DEFAULT 'carrusel'")
 
 
 def _leer_sql(valor: str | None) -> datetime | None:
@@ -164,11 +169,11 @@ def repetidos(temas: list[str], clave: str, *, ahora: datetime, db_path=None) ->
 
 
 # ----------------------------------------------------------------- franjas ---
-def _ocupadas(db_path=None, excluir: int | None = None) -> list[datetime]:
+def _ocupadas(db_path=None, excluir: int | None = None, tipo: str = "carrusel") -> list[datetime]:
     filas = _filas(
         "SELECT id, estado, programada_para, publicada_en FROM cola_publicacion "
-        "WHERE estado IN ('aprobada', 'publicando', 'publicada')",
-        db_path=db_path,
+        "WHERE estado IN ('aprobada', 'publicando', 'publicada') AND tipo = ?",
+        (tipo,), db_path=db_path,
     )
     instantes = []
     for f in filas:
@@ -203,9 +208,33 @@ def siguiente_franja(ahora: datetime, ocupadas: list[datetime], *,
     raise RuntimeError("No hay franjas libres en el próximo año; revisa FRANJAS_PUBLICACION")
 
 
+def siguiente_franja_reel(ahora: datetime, ocupadas: list[datetime], *,
+                          franjas=None, zona=None) -> datetime:
+    """Primera franja semanal de reels futura y libre (un reel por franja)."""
+    franjas = franjas or config.FRANJAS_REELS
+    zona = zona or config.ZONA_HORARIA_PUBLICACION
+    local = ahora.astimezone(zona)
+    for dias in range(0, 366):
+        dia = (local + timedelta(days=dias)).date()
+        for dia_semana, hora, minuto in franjas:
+            if dia.weekday() != dia_semana:
+                continue
+            candidata = datetime(dia.year, dia.month, dia.day, hora, minuto, tzinfo=zona)
+            if candidata <= local or any(abs(o - candidata) < timedelta(hours=1) for o in ocupadas):
+                continue
+            return candidata.astimezone(timezone.utc)
+    raise RuntimeError("No hay franjas de reels libres en el próximo año; revisa FRANJAS_REELS")
+
+
 def _programar(ident: int, ahora: datetime, desde: tuple[str, ...], db_path=None,
                cuando: datetime | None = None) -> datetime | None:
-    instante = cuando or siguiente_franja(ahora, _ocupadas(db_path, excluir=ident))
+    tipo = _filas("SELECT tipo FROM cola_publicacion WHERE id = ?", (ident,), db_path)
+    if cuando:
+        instante = cuando
+    elif tipo and tipo[0]["tipo"] == "reel":
+        instante = siguiente_franja_reel(ahora, _ocupadas(db_path, excluir=ident, tipo="reel"))
+    else:
+        instante = siguiente_franja(ahora, _ocupadas(db_path, excluir=ident))
     ok = _cambiar(ident, desde, db_path, estado="aprobada",
                   programada_para=_timestamp_sql(instante), motivo=None)
     return instante if ok else None
@@ -258,6 +287,35 @@ def encolar(clave: str, titulo: str, datos: dict, paquete: Path, *,
     if aviso:
         logger.warning("Cola #%s: %s", item["id"], aviso)
     return item
+
+
+def encolar_reel(clave: str, titulo: str, paquete: Path, *, db_path=None) -> dict:
+    """Registra un reel renderizado. Siempre espera revisión, también en modo auto."""
+    inicializar(db_path)
+    try:
+        relativa = Path(paquete).resolve().relative_to(config.MEDIA_DIR.resolve())
+    except ValueError:
+        relativa = Path(paquete)
+    with _conectar(db_path) as conexion:
+        conexion.execute(
+            """
+            INSERT INTO cola_publicacion (clave_historial, titulo, paquete, temas, aviso, estado, tipo)
+            VALUES (?, ?, ?, '[]', 'Reel: revisión obligatoria', 'pendiente_revision', 'reel')
+            ON CONFLICT(clave_historial) DO UPDATE SET
+                titulo = excluded.titulo, paquete = excluded.paquete,
+                estado = 'pendiente_revision', programada_para = NULL, motivo = NULL,
+                actualizado_en = CURRENT_TIMESTAMP
+            WHERE cola_publicacion.estado IN ('rechazada', 'fallida')
+            """,
+            (clave, titulo, relativa.as_posix()),
+        )
+    return _filas("SELECT * FROM cola_publicacion WHERE clave_historial = ?", (clave,), db_path)[0]
+
+
+def reels_abiertos(db_path=None) -> int:
+    """Reels que aún no salieron: pendientes de revisión, aprobados o publicándose."""
+    return len(_filas("SELECT id FROM cola_publicacion WHERE tipo = 'reel' AND estado IN "
+                      "('pendiente_revision', 'aprobada', 'publicando')", db_path=db_path))
 
 
 def aprobar(ident: int, *, ahora: datetime | None = None, db_path=None) -> datetime | None:
@@ -321,7 +379,8 @@ def cargar_paquete(item: dict) -> tuple[list[Path], str, dict]:
     """Imágenes, caption y análisis exactamente como se revisaron."""
     carpeta = ruta_paquete(item)
     manifiesto = json.loads((carpeta / "manifest.json").read_text(encoding="utf-8"))
-    rutas = [carpeta / nombre for nombre in manifiesto["imagenes"]]
+    nombres = [manifiesto["video"]] if manifiesto.get("video") else manifiesto["imagenes"]
+    rutas = [carpeta / nombre for nombre in nombres]
     faltan = [r.name for r in rutas if not r.is_file()]
     if faltan:
         raise FileNotFoundError(f"Faltan imágenes del paquete: {', '.join(faltan)}")
@@ -338,8 +397,9 @@ Publicador = Callable[[dict, list, str, dict], tuple]
 def _publicadas_hoy(ahora: datetime, db_path=None) -> int:
     zona = config.ZONA_HORARIA_PUBLICACION
     hoy = ahora.astimezone(zona).date()
-    filas = _filas("SELECT publicada_en FROM cola_publicacion WHERE estado = 'publicada'",
-                   db_path=db_path)
+    # Los reels tienen sus propias franjas semanales y no consumen el tope diario.
+    filas = _filas("SELECT publicada_en FROM cola_publicacion WHERE estado = 'publicada' "
+                   "AND tipo = 'carrusel'", db_path=db_path)
     return sum(1 for f in filas
                if (p := _leer_sql(f["publicada_en"])) and p.astimezone(zona).date() == hoy)
 
@@ -399,7 +459,8 @@ def publicar_pendientes(publicar: Publicador, *, dry_run: bool | None = None,
             logger.warning("Cola #%s perdió su franja (%s UTC); reprogramada para %s UTC",
                            item["id"], item["programada_para"], nueva)
             continue
-        if _publicadas_hoy(ahora, db_path) >= config.TOPE_DIARIO_PUBLICACIONES:
+        if (item.get("tipo") != "reel"
+                and _publicadas_hoy(ahora, db_path) >= config.TOPE_DIARIO_PUBLICACIONES):
             nueva = reprogramar(item["id"], ahora=ahora, db_path=db_path)
             logger.info("Cola #%s: tope diario alcanzado; pasa a %s UTC", item["id"], nueva)
             continue
@@ -431,8 +492,9 @@ def _imprimir(items: list[dict]) -> None:
         print("La cola está vacía.")
         return
     for it in items:
+        etiqueta = "REEL" if it.get("tipo") == "reel" else (it["severidad"] or "-")
         print(f"#{it['id']:<4} {it['estado']:<18} {_local(it['programada_para']):<16} "
-              f"{(it['severidad'] or '-'):<8} {it['titulo'][:70]}")
+              f"{etiqueta:<8} {it['titulo'][:70]}")
         if it["aviso"]:
             # Sin emoji: las consolas de Windows con cp1252 no lo pueden imprimir.
             print(f"      AVISO: {it['aviso']}")

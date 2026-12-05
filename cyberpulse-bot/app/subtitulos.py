@@ -111,6 +111,22 @@ def obtener_palabras(audio: Path, duration: float, reference: str) -> list[Palab
     return words
 
 
+def palabras_edge(marcas: list[list[dict]], inicios: list[float], duration: float) -> list[Palabra]:
+    """Une las marcas de Edge de cada escena desplazándolas al inicio de su escena.
+
+    No necesita transcribir: Edge devuelve la posición exacta de cada palabra que lee.
+    """
+    if len(marcas) != len(inicios):
+        raise ErrorSubtitulos("Faltan marcas de palabra para alguna escena.")
+    words = []
+    for palabras, inicio in zip(marcas, inicios, strict=True):
+        for w in palabras:
+            if w["end"] > w["start"]:
+                words.append(Palabra(text=w["text"], start=inicio + w["start"], end=inicio + w["end"]))
+    validar_palabras(words, duration)
+    return words
+
+
 def agrupar(words: list[Palabra], scene_ends: list[float]) -> list[dict]:
     """Agrupa hasta cinco palabras sin atravesar pausas ni cambios de escena."""
     cues = []

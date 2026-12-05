@@ -67,7 +67,7 @@ function renderScene(index) {
     const copy=document.createElement('div');
     const title=document.createElement('strong'); title.textContent=text;
     const sub=document.createElement('small');
-    sub.textContent=scene.visual==='accounts'?'Misma clave reutilizada':scene.visual==='protect'?['Una por servicio','Genera y guarda','Otra barrera'][i]:scene.visual==='chain'?'Correo + contraseña':scene.visual==='leak'?(i?'Correo + contraseña':'Servicio de ejemplo'):scene.visual==='mail'?'Acceso a tu identidad digital':'Ciberseguridad para tu día a día';
+    sub.textContent=scene.notes&&scene.notes[i]?scene.notes[i]:scene.visual==='accounts'?'Misma clave reutilizada':scene.visual==='protect'?['Una por servicio','Genera y guarda','Otra barrera'][i]:scene.visual==='chain'?'Correo + contraseña':scene.visual==='leak'?(i?'Correo + contraseña':'Servicio de ejemplo'):scene.visual==='mail'?'Acceso a tu identidad digital':'Ciberseguridad para tu día a día';
     copy.append(title,sub); card.append(icon,copy); diagram.append(card);
   }
 }
