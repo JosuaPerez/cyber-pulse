@@ -24,6 +24,7 @@ from app import config
 logger = logging.getLogger(__name__)
 
 PERMISOS_PUBLICACION = frozenset({"instagram_basic", "instagram_content_publish"})
+PERMISO_METRICAS = "instagram_manage_insights"
 CODIGOS_TOKEN = {102, 190}
 CODIGOS_LIMITE = {4, 17, 32, 613}
 
@@ -128,6 +129,8 @@ def evaluar_token(datos: dict, *, ahora: datetime | None = None,
     estado.permisos_faltantes = sorted(PERMISOS_PUBLICACION - permisos)
     if estado.permisos_faltantes:
         estado.avisos.append("Faltan permisos: " + ", ".join(estado.permisos_faltantes))
+    if config.METRICAS_ACTIVAS and PERMISO_METRICAS not in permisos:
+        estado.avisos.append(f"METRICAS_ACTIVAS=true pero falta el permiso {PERMISO_METRICAS}")
     return estado
 
 
