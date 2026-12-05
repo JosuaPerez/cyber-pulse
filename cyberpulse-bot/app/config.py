@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -102,6 +103,58 @@ BORRADORES_DIR = Path(os.getenv("BORRADORES_DIR", str(DATA_DIR / "borradores")))
 BORRADORES_MAX_PENDIENTES = _get_positive_int("BORRADORES_MAX_PENDIENTES", 3)
 # Tiempo que una noticia espera su borrador antes de liberarse con un fallo.
 BORRADORES_PLAZO_SEGUNDOS = _get_positive_int("BORRADORES_PLAZO_SEGUNDOS", 2 * 24 * 3600)
+def _get_modo_publicacion() -> str:
+    value = os.getenv("MODO_PUBLICACION", "revision").strip().lower()
+    if value not in {"revision", "auto"}:
+        raise RuntimeError("MODO_PUBLICACION debe ser revision o auto.")
+    return value
+
+
+def _get_franjas() -> tuple[tuple[int, int], ...]:
+    """FRANJAS_PUBLICACION="12:00,19:00" -> ((12, 0), (19, 0)), ordenadas y sin repetir."""
+    texto = os.getenv("FRANJAS_PUBLICACION", "19:00")
+    franjas = set()
+    for parte in texto.split(","):
+        parte = parte.strip()
+        if not parte:
+            continue
+        try:
+            hora, minuto = (int(x) for x in parte.split(":"))
+        except ValueError as exc:
+            raise RuntimeError(f"Franja inválida en FRANJAS_PUBLICACION: {parte!r} (usa HH:MM)") from exc
+        if not (0 <= hora < 24 and 0 <= minuto < 60):
+            raise RuntimeError(f"Franja fuera de rango en FRANJAS_PUBLICACION: {parte!r}")
+        franjas.add((hora, minuto))
+    if not franjas:
+        raise RuntimeError("FRANJAS_PUBLICACION necesita al menos una franja HH:MM.")
+    return tuple(sorted(franjas))
+
+
+def _get_zona_horaria() -> timezone:
+    """Desfase fijo ±HH:MM (sin base de datos de zonas horarias, que falta en Windows)."""
+    texto = os.getenv("ZONA_HORARIA_PUBLICACION", "-05:00").strip()
+    try:
+        signo = -1 if texto.startswith("-") else 1
+        horas, minutos = (int(x) for x in texto.lstrip("+-").split(":"))
+        desfase = timedelta(hours=horas, minutes=minutos)
+        if desfase > timedelta(hours=14):
+            raise ValueError
+    except ValueError as exc:
+        raise RuntimeError("ZONA_HORARIA_PUBLICACION debe tener el formato ±HH:MM, p. ej. -05:00.") from exc
+    return timezone(signo * desfase)
+
+
+# revision: todo espera `python -m app.cola aprobar <id>`.
+# auto: lo validado se programa solo, salvo temas repetidos (esos esperan revisión).
+MODO_PUBLICACION = _get_modo_publicacion()
+FRANJAS_PUBLICACION = _get_franjas()
+ZONA_HORARIA_PUBLICACION = _get_zona_horaria()
+TOPE_DIARIO_PUBLICACIONES = _get_positive_int("TOPE_DIARIO_PUBLICACIONES", 1)
+# Una alerta que comparte CVE, organización o nombre con otra de estos días pide revisión.
+VENTANA_TEMA_REPETIDO_DIAS = _get_positive_int("VENTANA_TEMA_REPETIDO_DIAS", 7)
+# Si el bot estuvo parado y la franja pasó hace más de esto, se reprograma en vez de publicar a deshora.
+RETRASO_MAXIMO_FRANJA_MINUTOS = _get_positive_int("RETRASO_MAXIMO_FRANJA_MINUTOS", 120)
+
 INTERVALO_CICLO_SEGUNDOS = _get_positive_int("INTERVALO_CICLO_SEGUNDOS", 900)
 MAX_INTENTOS_PUBLICACION = _get_positive_int("MAX_INTENTOS_PUBLICACION", 3)
 REINTENTO_BASE_SEGUNDOS = _get_positive_int("REINTENTO_BASE_SEGUNDOS", 300)
