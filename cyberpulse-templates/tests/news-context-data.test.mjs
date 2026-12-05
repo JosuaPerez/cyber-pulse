@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attributedItems, attributionFor, attributionGroups, editorialClosing, chooseChipLayout, contextChips, contextDiagram, coverHeadline, displayReportedAmount, displayWeekday, factItems, knowledgeItems, organizationName, readNewsContext, safeSourceUrl, sourceDisplay, sourceLine, unknownItems } from '../src/news-context-data.js';
+import { attributedItems, attributionFor, attributionGroups, editorialClosing, chooseChipLayout, contextChips, contextDiagram, coverHeadline, displayReportedAmount, displayWeekday, factItems, knowledgeItems, organizationName, readNewsContext, safeSourceUrl, sourceDisplay, sourceLine, unknownItems, withoutLeadingAttribution } from '../src/news-context-data.js';
 
 test('JSON incompleto usa valores neutrales sin inventar vía ni país', () => {
   assert.deepEqual(readNewsContext('{'), {});
   assert.equal(contextDiagram({}).mechanism, false);
-  assert.deepEqual(contextChips({}), ['Sector no indicado', 'Vía no detallada', 'Reporte: sin fecha']);
+  assert.deepEqual(contextChips({}), []);
+  assert.deepEqual(contextChips({ resumen_hallazgo: 'Ataque mediante un proveedor.' }), ['Vía proveedor']);
 });
 
 test('diagrama de proveedor requiere acceso explícito en los hechos', () => {
@@ -121,4 +122,10 @@ test('lectura y pregunta son independientes y opcionales', () => {
  assert.deepEqual(editorialClosing({lectura_cyberpulse:'  Mi lectura.  '}),{reading:'Mi lectura.',question:''});
  assert.deepEqual(editorialClosing({pregunta_cierre:'¿Qué opinas?'}),{reading:'',question:'¿Qué opinas?'});
  assert.deepEqual(editorialClosing({lectura_cyberpulse:[],pregunta_cierre:null}),{reading:'',question:''});
+});
+
+test('la atribución al pie no se repite al inicio de cada punto', () => {
+  assert.equal(withoutLeadingAttribution('Según la fuente, la empresa confirmó el acceso.'), 'La empresa confirmó el acceso.');
+  assert.equal(withoutLeadingAttribution('La empresa confirmó el acceso.'), 'La empresa confirmó el acceso.');
+  assert.equal(withoutLeadingAttribution('Según X, sí.'), 'Según X, sí.');
 });

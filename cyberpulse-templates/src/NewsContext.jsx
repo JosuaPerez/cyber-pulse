@@ -1,6 +1,7 @@
 import './news-context.css';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { attributedItems, attributionFor, attributionGroups, chooseChipLayout, contextChips, contextDiagram, coverHeadline, displayReportedAmount, displayWeekday, editorialClosing, organizationName, readNewsContext, safeSourceUrl, sourceDisplay, sourceLine } from './news-context-data';
+import useAjuste from './useAjuste';
+import { attributedItems, attributionFor, attributionGroups, chooseChipLayout, contextChips, contextDiagram, coverHeadline, withoutLeadingAttribution, displayReportedAmount, displayWeekday, editorialClosing, organizationName, readNewsContext, safeSourceUrl, sourceDisplay, sourceLine } from './news-context-data';
 
 function Brand() {
   return <div className="news-brand"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M2 30h12l8-18 13 36 8-18h15" /></svg><span>CyberPulse</span></div>;
@@ -52,7 +53,7 @@ function ContextChips({ chips, sourceName, estimate }) {
 }
 
 function KnowledgeColumn({ uncertain, items }) {
-  return <div className="news-knowledge-column">{attributionGroups(items).map(group => <InfoCard key={group.attribution} className={uncertain ? 'news-unknown' : 'news-known'} label={uncertain ? '? NO SABEMOS' : '✓ SABEMOS'}><ul>{group.items.map((item, i) => <li key={i}><span className="news-item-icon" aria-hidden="true">{uncertain ? '?' : '✓'}</span><div className="news-claim"><span>{item.text}</span></div></li>)}</ul>{group.attribution && <CardAttribution text={group.attribution}/>}</InfoCard>)}</div>;
+  return <div className="news-knowledge-column">{attributionGroups(items).map(group => <InfoCard key={group.attribution} className={uncertain ? 'news-unknown' : 'news-known'} label={uncertain ? '? NO SABEMOS' : '✓ SABEMOS'}><ul>{group.items.map((item, i) => <li key={i}><span className="news-item-icon" aria-hidden="true">{uncertain ? '?' : '✓'}</span><div className="news-claim"><span>{group.attribution ? withoutLeadingAttribution(item.text) : item.text}</span></div></li>)}</ul>{group.attribution && <CardAttribution text={group.attribution}/>}</InfoCard>)}</div>;
 }
 
 function CardAttribution({ text }) {
@@ -85,15 +86,18 @@ export default function NewsContext({ type, title, description, summary = [], cu
   const url = safeSourceUrl(sourceUrl);
   const estimate = data.cifra_reportada ? `${data.cifra_reportada.confirmada ? 'Cifra' : 'Est.'} ${displayReportedAmount(data.cifra_reportada.valor, data.cifra_reportada.confirmada)}${data.cifra_reportada.confirmada ? '' : ' · sin confirmar'}` : '';
   const chips = [...contextChips(data, sourceDate), ...(!plan && estimate ? [estimate] : [])];
-  return <main className={`daily-alert news-context news-${type}${data.afirmaciones?.length ? ' news-traced' : ''}${type === 'mitigation' && (closing.reading || closing.question) ? ' news-with-editorial' : ''}${alertTheme === 'nocturna' ? ' tema-nocturna' : ''}`}>
+  const diagram = contextDiagram(data);
+  const ref = useRef(null);
+  useAjuste(ref);
+  return <main ref={ref} className={`daily-alert news-context news-${type}${data.afirmaciones?.length ? ' news-traced' : ''}${type === 'mitigation' && (closing.reading || closing.question) ? ' news-with-editorial' : ''}${alertTheme === 'nocturna' ? ' tema-nocturna' : ''}`}>
     <header className="news-header"><Brand/><span>NOTICIAS EN CONTEXTO</span></header>
     <div className="daily-content news-main">
       {type === 'cover' && !(plan && data.cifra_reportada) && <p className="news-subject">{organizationName(data, title)}</p>}
       <h1>{type === 'cover' ? <Headline text={coverHeadline(data, title)} amount={plan && data.cifra_reportada ? displayReportedAmount(data.cifra_reportada.valor, data.cifra_reportada.confirmada) : ''}/> : title}</h1>
       {type === 'cover' ? <>
         <div><p className="news-lead">{plan && data.cifra_reportada ? data.cifra_reportada.atribucion.replaceAll(organizationName(data, title), 'la entidad') : description}</p>{!plan && <Attribution data={data} field="resumen_hallazgo"/>}</div>
-        <ContextDiagram data={data}/>
-        <ContextChips chips={chips} sourceName={sourceName} estimate={!data.cifra_reportada?.confirmada ? estimate : ''}/>
+        {diagram.mechanism && <ContextDiagram data={data}/>}
+        {chips.length > 0 && <ContextChips chips={chips} sourceName={sourceName} estimate={!data.cifra_reportada?.confirmada ? estimate : ''}/>}
         {data.fecha_reporte && <small className="news-attribution news-report-origin">{data.fecha_reporte.tipo === 'independiente' ? 'Primer reporte independiente' : data.fecha_reporte.tipo === 'oficial' ? 'Reporte oficial' : 'Primer reporte'}: {data.fecha_reporte.quien_reporto}{!plan && displayWeekday(data.fecha_reporte.fecha) ? ` · ${displayWeekday(data.fecha_reporte.fecha)}` : ''}</small>}
       </> : type === 'scope' ? <div className="news-stack">
         {plan ? plan.scope.map((item, i) => <InfoCard key={i} label={i === 0 ? '✓ SABEMOS · CLIENTES' : 'ACTIVOS CONGELADOS'}><p>{item.text}</p><CardAttribution text={item.attribution}/></InfoCard>) : <><InfoCard label="EL HECHO REPORTADO"><p>{description}</p><Attribution data={data} field="hecho_documentado"/></InfoCard><InfoCard label="A QUIÉN LE CONCIERNE"><p>{data.a_quien_concierne || data.alcance || ''}</p><Attribution data={data} field="a_quien_concierne"/></InfoCard></>}
@@ -105,7 +109,7 @@ export default function NewsContext({ type, title, description, summary = [], cu
         {plan?.followup.map((item, i) => <InfoCard key={i} label={item.field === 'activos_recuperados' ? 'ACTIVOS' : 'INVESTIGACIÓN'}><p>{item.text}</p><CardAttribution text={item.attribution}/></InfoCard>)}
         {(actions.length > 0 || followups.length > 0) && <InfoCard label={actions.length ? 'ACCIONES DEL AVISO' : 'SEGUIMIENTO'}><ul className="news-checklist">{(actions.length ? actions.map(a => a.texto) : followups).map((text, i) => <li key={i}><span className="news-item-icon" aria-hidden="true">{actions.length ? '✓' : '→'}</span><span>{text}</span></li>)}</ul></InfoCard>}
         <EditorialClosing {...closing}/>
-        <div className="news-cta"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h18v28l-9-7-9 7Z"/></svg><p>Guárdalo y compártelo con su contexto</p></div>
+        {!closing.question && <div className="news-cta"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h18v28l-9-7-9 7Z"/></svg><p>Guárdalo y compártelo con su contexto</p></div>}
       </div>}
     </div>
     <div className="news-bottom"><p className="news-source-line">{sourceLine(sourceName, sourceDate, preparedOn)}</p>{last && url && <a className="news-source-url" href={url} title={url}>{sourceDisplay(url)}</a>}<footer className="news-footer"><span>@cyberpulse89</span><Progress current={currentSlide} total={totalSlides}/><strong>{last ? 'Sigue la fuente original →' : 'Continúa →'}</strong></footer></div>

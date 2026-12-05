@@ -7,7 +7,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
 
 from app import config
 from app.editorial_alertas import EditorialAlerta
@@ -382,6 +382,11 @@ def generar_imagenes_carrusel(datos_ia, *, variante_alerta=None, destino=None):
             page.wait_for_timeout(300)
             if parametros_variante:
                 page.locator(".daily-alert").wait_for()
+                # La plantilla reduce el texto por pasos antes de desbordar (useAjuste).
+                try:
+                    page.locator(".daily-alert[data-ajustado]").wait_for(timeout=5000)
+                except PlaywrightTimeout:
+                    logger.warning("La plantilla no confirmó el autoajuste en la diapositiva %s", idx + 1)
                 overflow = page.evaluate("""() => {
                     const root = document.querySelector('.daily-alert');
                     const body = document.querySelector('.daily-content');
