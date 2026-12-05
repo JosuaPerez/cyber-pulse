@@ -14,7 +14,7 @@ def test_variante_de_alertas_conserva_clasica_por_defecto(monkeypatch):
     assert config._get_alert_variant() == "clasica"
 
 
-@pytest.mark.parametrize("value", ["clasica", "clara", "editorial", " CLARA "])
+@pytest.mark.parametrize("value", ["clasica", "clara", "editorial", "nocturna", " CLARA "])
 def test_variante_alertas_valida(monkeypatch, value):
     monkeypatch.setenv("ALERTAS_VARIANTE", value)
     assert config._get_alert_variant() == value.strip().lower()

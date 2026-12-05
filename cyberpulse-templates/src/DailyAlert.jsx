@@ -1,6 +1,7 @@
 import './daily-alert.css';
 import './alert-series-preview.css';
 import './alert-support-visual.css';
+import './tema-nocturna.css';
 import { AboutFirefoxMockup, ReleaseVisual, ScopeVisual, IsolationVisual, IsolationScope } from './AlertSupportVisual';
 import { readSupportVisual, readEditorial, editorialLabels } from './alert-support-data';
 import EditorialVisual from './EditorialVisual';
@@ -28,7 +29,7 @@ function identifiers(value) {
   } catch { return []; }
 }
 
-export default function DailyAlert({ type: cardType, level, title, description, summary = [], currentSlide = 1, totalSlides = 5, sourceName = '', sourceUrl = '', exploitation = 'desconocido', cves = '[]', layout = 'editorial', seriesLabel = 'ALERTAS DIARIAS', coverVisual = null, detailVisual = null, sourceDate = '', statusText = '', reviewLabel = '', preparedOn = '', supportVisual = '{}', editorialData = '{}' }) {
+export default function DailyAlert({ type: cardType, level, title, description, summary = [], currentSlide = 1, totalSlides = 5, sourceName = '', sourceUrl = '', exploitation = 'desconocido', cves = '[]', layout = 'editorial', seriesLabel = 'ALERTAS DIARIAS', coverVisual = null, detailVisual = null, sourceDate = '', statusText = '', reviewLabel = '', preparedOn = '', supportVisual = '{}', editorialData = '{}', alertTheme = '' }) {
   const type = ({ card_lo_esencial: 'cover', card_te_afecta: 'scope', card_contexto: 'context_risks', card_que_hacer: 'mitigation' })[cardType] || cardType;
   const v3 = cardType?.startsWith('card_');
   const severity = Object.hasOwn(severities, level) ? severities[level] : ['SIN CLASIFICAR', '#c8d4e9'];
@@ -47,11 +48,11 @@ export default function DailyAlert({ type: cardType, level, title, description, 
   const labels = editorialLabels(editorial);
   const temporal = labels.status;
   if (labels.informative) {
-    return <NewsContext {...{ type, title, description, summary, currentSlide, totalSlides, sourceName, sourceUrl, sourceDate, preparedOn, editorialData }} />;
+    return <NewsContext {...{ type, title, description, summary, currentSlide, totalSlides, sourceName, sourceUrl, sourceDate, preparedOn, editorialData, alertTheme }} />;
   }
-  return <main className={`daily-alert daily-alert-${type} daily-layout-${safeLayout}${compact ? ' daily-compact' : ''}${visual ? ' daily-has-visual' : ''}${editorial ? ' daily-universal' : ''}${v3 ? ' daily-v3' : ''}`}>
+  return <main className={`daily-alert daily-alert-${type} daily-layout-${safeLayout}${compact ? ' daily-compact' : ''}${visual ? ' daily-has-visual' : ''}${editorial ? ' daily-universal' : ''}${v3 ? ' daily-v3' : ''}${alertTheme === 'nocturna' ? ' tema-nocturna' : ''}`}>
     <header><div><svg viewBox="0 0 60 60" fill="none" aria-hidden="true"><path d="M2 30h12l8-18 13 36 8-18h15" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" /></svg><span>CyberPulse</span></div><span>{labels.informative ? 'NOTICIAS EN CONTEXTO' : seriesLabel}</span></header>
-    <div className="daily-eyebrow"><span>{labels.informative ? (type === 'scope' ? 'ALCANCE REPORTADO' : type === 'mitigation' ? 'SEGUIMIENTO' : section) : labels.policy && type === 'scope' ? '¿EN TU ORGANIZACIÓN?' : section}</span><span style={{ color: severity[1] }}>{labels.context || `SEVERIDAD ${severity[0]}`}</span></div>
+    <div className="daily-eyebrow"><span className="daily-section">{labels.informative ? (type === 'scope' ? 'ALCANCE REPORTADO' : type === 'mitigation' ? 'SEGUIMIENTO' : section) : labels.policy && type === 'scope' ? '¿EN TU ORGANIZACIÓN?' : section}</span><span className="daily-severity" style={{ color: severity[1] }}>{labels.context || `SEVERIDAD ${severity[0]}`}</span></div>
     <h1><Text>{title}</Text></h1>
     <div className="daily-content">
       {type === 'cover' ? <>
@@ -82,6 +83,6 @@ export default function DailyAlert({ type: cardType, level, title, description, 
       </>}
     </div>
     <aside className="daily-source"><span>{reviewLabel || (labels.informative ? 'FUENTE DE LA NOTICIA' : 'FUENTE DEL AVISO')}{preparedOn ? ` · PREPARADO ${preparedOn} UTC` : ''}</span><strong>{sourceName || 'No indicada en los datos'}{sourceDate ? ` · ${sourceDate}` : ''}</strong><small>{host || 'Sin enlace de fuente aportado'}</small></aside>
-    <footer><span>@cyberpulse89</span><span>{currentSlide} / {totalSlides}</span><strong>{labels.informative && currentSlide === totalSlides ? 'SIGUE LA FUENTE ORIGINAL →' : compact && currentSlide === totalSlides ? 'GUÁRDALO PARA REVISAR' : currentSlide === totalSlides ? 'Consulta la fuente →' : 'Continúa →'}</strong></footer>
+    <footer><span>@cyberpulse89</span><span>{currentSlide} / {totalSlides}</span><strong className={currentSlide === totalSlides ? 'daily-cta' : undefined}>{labels.informative && currentSlide === totalSlides ? 'SIGUE LA FUENTE ORIGINAL →' : compact && currentSlide === totalSlides ? 'GUÁRDALO PARA REVISAR' : currentSlide === totalSlides ? 'Consulta la fuente →' : 'Continúa →'}</strong></footer>
   </main>;
 }

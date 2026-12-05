@@ -1,19 +1,42 @@
-@font-face {
-	font-family: 'Oswald';
-	font-style: normal;
-	font-weight: 200 700;
-	font-display: block;
-	src: url('/fonts/oswald-latin.woff2') format('woff2');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Space Grotesk, sans-serif;
+  --font-brand: Oswald, sans-serif;
 }
 
-@font-face {
-	font-family: 'Space Grotesk';
-	font-style: normal;
-	font-weight: 300 700;
-	font-display: block;
-	src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
 }
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@layer base {
+  @font-face {
+    font-family: 'Oswald';
+    font-style: normal;
+    font-weight: 200 700;
+    font-display: block;
+    src: url('/fonts/oswald-latin.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'Space Grotesk';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: block;
+    src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
+  }
+}

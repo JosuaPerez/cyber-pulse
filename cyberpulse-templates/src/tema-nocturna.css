@@ -1,0 +1,98 @@
+/* Identidad «nocturna»: azul noche #080f20 + cian #55dce5. La severidad solo aparece en su chip.
+   Se activa con ALERTAS_VARIANTE=nocturna (parámetro alertTheme=nocturna); sin él nada cambia. */
+
+.daily-alert.tema-nocturna {
+  --noche: #080f20;
+  --noche-2: #0f1a33;
+  --noche-3: #16254a;
+  --linea: #24365f;
+  --cian: #55dce5;
+  --texto: #eef4ff;
+  --texto-2: #a9bad6;
+  background:
+    radial-gradient(1100px 700px at 100% 0%, #0f2a4a55, transparent 70%),
+    var(--noche);
+  color: var(--texto);
+}
+
+/* Tipografía: titulares Space Grotesk, rótulos y metadatos JetBrains Mono. */
+.daily-alert.tema-nocturna .daily-eyebrow,
+.daily-alert.tema-nocturna header > span,
+.daily-alert.tema-nocturna .daily-paper-label,
+.daily-alert.tema-nocturna .daily-source > span,
+.daily-alert.tema-nocturna .daily-cves,
+.daily-alert.tema-nocturna .daily-evidence > small,
+.daily-alert.tema-nocturna .daily-context-risks > small,
+.daily-alert.tema-nocturna footer {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* Acentos: todo lo que era ámbar pasa a cian. */
+.daily-alert.tema-nocturna header svg,
+.daily-alert.tema-nocturna h1 strong,
+.daily-alert.tema-nocturna .daily-section,
+.daily-alert.tema-nocturna .daily-guide b,
+.daily-alert.tema-nocturna .daily-points article > b,
+.daily-alert.tema-nocturna .daily-evidence > small,
+.daily-alert.tema-nocturna .daily-technical .daily-paper-label,
+.daily-alert.tema-nocturna .editorial-nodes em,
+.daily-alert.tema-nocturna .editorial-map > div > span {
+  color: var(--cian);
+}
+.daily-alert.tema-nocturna header > span { color: var(--texto-2); }
+.daily-alert.tema-nocturna .daily-guide > div { border-top-color: #55dce570; }
+.daily-alert.tema-nocturna .daily-evidence,
+.daily-alert.tema-nocturna .daily-source,
+.daily-alert.tema-nocturna .editorial-limit { border-left-color: var(--cian); }
+.daily-alert.tema-nocturna .editorial-limit { background: var(--noche-2); }
+
+/* La severidad solo vive en su chip (el color lo pone el componente). */
+.daily-alert.tema-nocturna .daily-severity {
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  padding: 6px 16px;
+  line-height: 1;
+  background: #ffffff08;
+}
+.daily-alert.tema-nocturna .daily-eyebrow { align-items: center; }
+
+/* Tarjetas: superficies azul noche en lugar del papel crema. */
+.daily-alert.tema-nocturna .daily-paper {
+  background: var(--noche-2);
+  color: var(--texto);
+  border: 1px solid var(--linea);
+}
+.daily-alert.tema-nocturna .daily-paper-label { color: var(--cian); border-color: var(--linea); }
+.daily-alert.tema-nocturna .daily-paper > small { color: var(--texto-2); border-color: var(--linea); }
+.daily-alert.tema-nocturna .daily-technical { background: var(--noche-3); border-color: var(--linea); }
+.daily-alert.tema-nocturna .daily-points article,
+.daily-alert.tema-nocturna.daily-alert-mitigation .daily-points article {
+  background: var(--noche-2);
+  color: var(--texto);
+  border-color: var(--linea);
+}
+.daily-alert.tema-nocturna.daily-alert-mitigation .daily-points article > b { color: var(--cian); }
+.daily-alert.tema-nocturna .daily-evidence span { background: var(--noche-3); }
+.daily-alert.tema-nocturna .daily-intro,
+.daily-alert.tema-nocturna .daily-prompt,
+.daily-alert.tema-nocturna .daily-next-step,
+.daily-alert.tema-nocturna .daily-evidence p { color: var(--texto-2); }
+.daily-alert.tema-nocturna .daily-next-step strong { color: var(--cian); }
+
+/* Portada: titular grande. */
+.daily-alert.tema-nocturna.daily-alert-cover h1 {
+  font-size: 84px;
+  line-height: 1.02;
+  letter-spacing: -3.5px;
+}
+
+/* Pie y CTA final. */
+.daily-alert.tema-nocturna footer { border-top-color: var(--linea); color: var(--texto-2); }
+.daily-alert.tema-nocturna footer > strong { color: var(--cian); }
+.daily-alert.tema-nocturna footer > strong.daily-cta {
+  background: var(--cian);
+  color: var(--noche);
+  padding: 12px 22px;
+  border-radius: 999px;
+  letter-spacing: 1px;
+}

@@ -62,8 +62,11 @@ PUBLICAR_EN_X = _get_bool("PUBLICAR_EN_X", False)
 
 def _get_alert_variant() -> str:
     value = os.getenv("ALERTAS_VARIANTE", "clasica").strip().lower()
-    if value not in {"clasica", "clara", "editorial"}:
-        raise RuntimeError("ALERTAS_VARIANTE debe ser clasica, clara (opción A) o editorial.")
+    if value not in {"clasica", "clara", "editorial", "nocturna"}:
+        raise RuntimeError(
+            "ALERTAS_VARIANTE debe ser clasica, clara (opción A), editorial o nocturna "
+            "(clara con la identidad azul noche y cian)."
+        )
     return value
 
 
