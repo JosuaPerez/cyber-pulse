@@ -75,7 +75,7 @@ function Progress({ current, total }) {
   return <div className="news-progress" aria-label={`Lámina ${current} de ${total}`}>{Array.from({ length: total }, (_, i) => <span key={i} className={i + 1 === current ? 'is-active' : ''} />)}</div>;
 }
 
-export default function NewsContext({ type, title, description, summary = [], currentSlide = 1, totalSlides = 4, editorialData = '{}', sourceName = '', sourceUrl = '', sourceDate = '', preparedOn = '' }) {
+export default function NewsContext({ type, title, description, summary = [], currentSlide = 1, totalSlides = 4, editorialData = '{}', sourceName = '', sourceUrl = '', sourceDate = '', preparedOn = '', alertTheme = '' }) {
   const data = readNewsContext(editorialData);
   const plan = data.distribucion_contexto;
   const closing = editorialClosing(data);
@@ -85,7 +85,7 @@ export default function NewsContext({ type, title, description, summary = [], cu
   const url = safeSourceUrl(sourceUrl);
   const estimate = data.cifra_reportada ? `${data.cifra_reportada.confirmada ? 'Cifra' : 'Est.'} ${displayReportedAmount(data.cifra_reportada.valor, data.cifra_reportada.confirmada)}${data.cifra_reportada.confirmada ? '' : ' · sin confirmar'}` : '';
   const chips = [...contextChips(data, sourceDate), ...(!plan && estimate ? [estimate] : [])];
-  return <main className={`daily-alert news-context news-${type}${data.afirmaciones?.length ? ' news-traced' : ''}${type === 'mitigation' && (closing.reading || closing.question) ? ' news-with-editorial' : ''}`}>
+  return <main className={`daily-alert news-context news-${type}${data.afirmaciones?.length ? ' news-traced' : ''}${type === 'mitigation' && (closing.reading || closing.question) ? ' news-with-editorial' : ''}${alertTheme === 'nocturna' ? ' tema-nocturna' : ''}`}>
     <header className="news-header"><Brand/><span>NOTICIAS EN CONTEXTO</span></header>
     <div className="daily-content news-main">
       {type === 'cover' && !(plan && data.cifra_reportada) && <p className="news-subject">{organizationName(data, title)}</p>}

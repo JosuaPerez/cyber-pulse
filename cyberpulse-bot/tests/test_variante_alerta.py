@@ -9,6 +9,15 @@ from app.generador import parametros_variante_alerta
 from app import generador
 
 
+@pytest.mark.parametrize("version", [None, 3])
+def test_nocturna_es_clara_con_tema_azul_noche(version):
+    meta = {"familia": "alerta", "fuente_url": "https://example.invalid/n", "editorial_version": version}
+    params = parametros_variante_alerta(meta, "nocturna")
+    assert params["alertVariant"] == "clara" and params["alertTheme"] == "nocturna"
+    assert "alertTheme" not in parametros_variante_alerta(meta, "clara")
+    assert generador.cantidad_imagenes_esperada({"familia": "alerta"}, "nocturna") == 4
+
+
 def test_clasica_no_agrega_parametros():
     assert parametros_variante_alerta({}, "clasica") == {}
 

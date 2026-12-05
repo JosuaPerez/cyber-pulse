@@ -139,12 +139,12 @@ const PostInstagram = ({ familia = 'alerta', level, type, category, title, descr
                   className="w-full h-full object-cover"
                 />
                 {/* Gradiente para suavizar los bordes de la foto */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#070B14] via-[#070B14]/40 to-[#070B14]"></div>
+                <div className="absolute inset-0 bg-linear-to-t from-[#070B14] via-[#070B14]/40 to-[#070B14]"></div>
               </div>
 
               {/* Contenido de la portada (Asegúrate de que tenga z-10 o relative para estar sobre la foto) */}
               <div className="flex flex-col items-center text-center w-full relative z-10">
-                <div className={`w-64 h-64 ${theme.bg} border-2 ${theme.border} rounded-full flex items-center justify-center mb-12 shadow-[0_0_80px_rgba(0,0,0,0.5)] backdrop-blur-sm`}>
+                <div className={`w-64 h-64 ${theme.bg} border-2 ${theme.border} rounded-full flex items-center justify-center mb-12 shadow-[0_0_80px_rgba(0,0,0,0.5)] backdrop-blur-xs`}>
                   <svg className={`w-32 h-32 ${theme.text}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     {theme.icon}
                   </svg>
@@ -181,7 +181,7 @@ const PostInstagram = ({ familia = 'alerta', level, type, category, title, descr
 
           {/* 3. DETALLE TÉCNICO (Terminal más imponente) */}
           {type === 'detail' && (
-            <div className={isEducativo ? 'py-4' : 'bg-[#0D1117] p-12 rounded-2xl border border-slate-700 shadow-2xl flex-grow flex flex-col min-h-[500px]'}>
+            <div className={isEducativo ? 'py-4' : 'bg-[#0D1117] p-12 rounded-2xl border border-slate-700 shadow-2xl grow flex flex-col min-h-[500px]'}>
               {isEducativo ? (
                 <p className={`text-4xl ${educationalBodyClass} leading-relaxed font-medium border-l-4 pl-8`} style={{ borderColor: 'currentColor' }}>
                   {renderHighlighted(description)}
@@ -236,7 +236,7 @@ const PostInstagram = ({ familia = 'alerta', level, type, category, title, descr
             <div className="flex flex-col gap-6">
               {summary.map((item, index) => (
                 <div key={index} className={isEducativo ? 'flex items-center gap-6 py-4' : `flex items-center gap-6 p-8 rounded-2xl border ${theme.border} ${theme.bg} shadow-2xl`}>
-                  <div className={`flex-shrink-0 w-14 h-14 ${isEducativo ? `border-2 ${accent.border}` : `rounded-xl border-2 ${theme.border}`} flex items-center justify-center`}>
+                  <div className={`shrink-0 w-14 h-14 ${isEducativo ? `border-2 ${accent.border}` : `rounded-xl border-2 ${theme.border}`} flex items-center justify-center`}>
                     <svg className={`w-9 h-9 ${theme.text}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                     </svg>
@@ -277,7 +277,7 @@ const PostInstagram = ({ familia = 'alerta', level, type, category, title, descr
             <div className="flex flex-col gap-6">
               {summary.map((bullet, index) => (
                 <div key={index} className="flex items-center gap-6 py-4">
-                  <div className={`flex-shrink-0 w-12 h-12 ${['bg-cyan-500', 'bg-sky-500', 'bg-teal-500', 'bg-violet-500'][index]}`}></div>
+                  <div className={`shrink-0 w-12 h-12 ${['bg-cyan-500', 'bg-sky-500', 'bg-teal-500', 'bg-violet-500'][index]}`}></div>
                   <p className={`text-4xl ${educationalBodyClass} leading-snug font-medium`}>{bullet}</p>
                 </div>
               ))}
@@ -313,7 +313,7 @@ const PostInstagram = ({ familia = 'alerta', level, type, category, title, descr
               <div className="grid grid-cols-1 gap-8">
                 {summary.map((risk, index) => (
                   <div key={index} className={isEducativo ? `flex items-center gap-8 py-4 transition-colors ${impactCardClass}` : `flex items-center gap-8 p-8 rounded-2xl border shadow-lg transition-colors ${impactCardClass}`}>
-                    <div className={`${impactIconClass} flex-shrink-0`}>
+                    <div className={`${impactIconClass} shrink-0`}>
                       <svg className="w-14 h-14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     </div>
                     <p className={`text-4xl ${educationalBodyClass} leading-snug`}>{renderHighlighted(risk)}</p>
@@ -330,7 +330,7 @@ const PostInstagram = ({ familia = 'alerta', level, type, category, title, descr
               <div className="flex flex-col gap-8">
                 {summary.map((step, index) => (
                   <div key={index} className={isEducativo ? 'flex items-center gap-8 py-4' : 'flex items-center gap-8 bg-slate-900/80 p-8 rounded-2xl border-l-8 shadow-lg'} style={isEducativo ? undefined : { borderLeftColor: theme.border.replace('border-', '') }}>
-                    <div className={`flex-shrink-0 w-14 h-14 ${isEducativo ? `border-2 ${accent.border}` : `rounded-full ${theme.bg} border-2 ${theme.border}`} flex items-center justify-center`}>
+                    <div className={`shrink-0 w-14 h-14 ${isEducativo ? `border-2 ${accent.border}` : `rounded-full ${theme.bg} border-2 ${theme.border}`} flex items-center justify-center`}>
                       <svg className={`w-8 h-8 ${theme.text}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
                     </div>
                     <p className={`text-4xl ${educationalBodyClass} font-medium leading-snug`}>{renderHighlighted(step)}</p>

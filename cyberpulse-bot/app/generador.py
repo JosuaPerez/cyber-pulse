@@ -81,11 +81,15 @@ class DesbordeDiapositiva(ValueError):
 
 
 def parametros_variante_alerta(meta, variante):
-    """Variante explícita; no modifica educativos ni infiere datos de la noticia."""
-    if meta.get("familia") == "alerta" and meta.get("editorial_version") == 3:
+    """Variante explícita; no modifica educativos ni infiere datos de la noticia.
+
+    `nocturna` es el diseño `clara` con la identidad azul noche y cian (alertTheme).
+    """
+    tema = "nocturna" if variante == "nocturna" else None
+    if variante == "nocturna" or (meta.get("familia") == "alerta" and meta.get("editorial_version") == 3):
         variante = "clara"
     if variante not in {"clasica", "clara", "editorial"}:
-        raise ValueError("La variante de alerta debe ser clasica, clara o editorial")
+        raise ValueError("La variante de alerta debe ser clasica, clara, editorial o nocturna")
     if variante == "clasica" or meta.get("familia", "alerta") != "alerta":
         return {}
     return {
@@ -99,6 +103,7 @@ def parametros_variante_alerta(meta, variante):
             "editorialData": json.dumps({**meta.get("editorial", {}), **({"distribucion_contexto": plan_contexto(meta["editorial"])}
                 if meta.get("enfoque") == "informativo" and 'impacto_declarado' in meta.get('editorial', {}) else {})}, ensure_ascii=False),
             "supportVisual": json.dumps(visual_apoyo_validado(meta))} if variante == "clara" else {}),
+        **({"alertTheme": tema} if tema else {}),
     }
 
 

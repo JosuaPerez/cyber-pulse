@@ -29,6 +29,7 @@ function leerPostDesdeUrl(search) {
     currentSlide: Number.parseInt(params.get('currentSlide'), 10) || 1,
     totalSlides: Number.parseInt(params.get('totalSlides'), 10) || 5,
     alertVariant: params.get('alertVariant') || 'clasica',
+    alertTheme: params.get('alertTheme') === 'nocturna' ? 'nocturna' : '',
     sourceName: params.get('sourceName') || '',
     sourceUrl: params.get('sourceUrl') || '',
     sourceDate: params.get('sourceDate') || '',

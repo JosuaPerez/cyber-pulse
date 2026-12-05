@@ -145,7 +145,7 @@ def verificar_contra_fuente(a: AnalisisIA | AnalisisAlerta, texto_fuente: str) -
         if version not in texto_fuente:
             problemas.append(f"la versión {version} no aparece en la fuente; elimínala")
 
-    if app_config.ALERTAS_VARIANTE == "clara" and a.editorial is None:
+    if app_config.ALERTAS_VARIANTE in {"clara", "nocturna"} and a.editorial is None:
         if any(re.search(r"\bjailers?\b", medida, re.IGNORECASE) for medida in a.mitigacion):
             problemas.append("Explica medidas aplicables al lector sin recomendar jailers; no sustituyas el parche")
         if a.visual_tipo == "vm_isolation":
