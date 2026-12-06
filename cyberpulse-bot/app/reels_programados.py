@@ -42,7 +42,7 @@ MAX_INTENTOS = 3
 MAX_PALABRAS_NARRACION = 150  # formato clásico: unos 60 segundos de voz
 MAX_PALABRAS_DOS_MINUTOS = 260  # unos 100 segundos con edge-tts
 FORMATO = "dos_minutos"
-VERSION_SOLICITUD = 2  # sube al cambiar instrucciones o esquema; refresca solicitudes abiertas
+VERSION_SOLICITUD = 3  # sube al cambiar instrucciones o esquema; refresca solicitudes abiertas
 VIDEO = "reel-subtitled.mp4"
 
 INSTRUCCIONES = """\
@@ -51,7 +51,14 @@ Escribe el guion de un reel «CyberPulse en 2 minutos» para @cyberpulse89 (form
 - Audiencia mixta: gente que empieza en ciberseguridad y gente que ya tiene base. Explica
   cada término la primera vez en pocas palabras y da también el detalle técnico real
   (comando, payload, petición, línea de código). Ajusta la profundidad al `nivel` del tema.
-- Estructura: 6 a 9 escenas. Empieza con «portada» (title corto y sub con una pregunta),
+- Gancho: la «portada» se entiende en 1–2 segundos. Su narración (máximo 22 palabras)
+  abre con el resultado o la sorpresa («Con esto entras a un login sin contraseña»), nunca
+  con «Hoy te explico» ni «En este reel». Si puedes, pon en su `bloque` el payload o comando.
+- Ritmo: frases cortas, sin relleno ni repeticiones; cada escena cuenta una sola idea.
+  Apunta a 150–220 palabras en total (unos 60–75 segundos).
+- Cierre: una idea memorable en el title y una llamada a la acción concreta en la
+  narración (comentar una palabra, pedir la segunda parte), no un «sígueme» genérico.
+- Estructura: 6 a 9 escenas. Empieza con «portada» (title corto que promete el resultado),
   explica el concepto, muestra el mecanismo paso a paso con código o peticiones reales
   («codigo», «peticion», «resultado»), incluye siempre una escena «defensa» con 1 a 3
   puntos concretos y termina con «cierre» (dónde practicarlo de forma legal y una pregunta).

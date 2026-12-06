@@ -19,7 +19,10 @@ header { position:absolute; top:128px; left:85px; right:115px; display:flex; ali
 .serie span { font-size:28px; letter-spacing:5px; color:#a9bad6; }
 .barra { margin-top:18px; height:6px; background:#ffffff14; border-radius:6px; overflow:hidden; }
 .barra i { display:block; height:100%; width:0; background:var(--acento); }
-#contenido { position:absolute; top:340px; left:85px; right:115px; height:1080px; display:flex; flex-direction:column; justify-content:center; }
+#contenido { position:absolute; top:340px; left:85px; right:115px; height:1080px; display:flex; flex-direction:column; justify-content:center; transform-origin:50% 45%; }
+#barrido { position:absolute; top:-100px; left:0; width:300px; height:2120px; z-index:2; pointer-events:none; opacity:0; transform:translateX(-1400px) skewX(-14deg);
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acento) 55%,transparent) 38%,#ffffffcc 50%,color-mix(in srgb,var(--acento) 55%,transparent) 62%,transparent); mix-blend-mode:screen; }
+.vineta { position:absolute; inset:0; pointer-events:none; background:radial-gradient(130% 90% at 50% 45%,transparent 60%,#02050bcc 100%); }
 #interior { display:flex; flex-direction:column; gap:40px; transform-origin:top left; }
 .rotulo { align-self:flex-start; font-size:28px; letter-spacing:4px; color:var(--acento); font-weight:400; }
 h1 { margin:0; font-size:86px; line-height:1.06; letter-spacing:-3px; font-weight:700; }
@@ -55,11 +58,13 @@ button { color:white; background:#253b5e; border:1px solid #6681a4; border-radiu
 </style>
 <main class="stage">
   <canvas id="particulas" width="1080" height="1920"></canvas>
+  <div class="vineta"></div>
   <header><div class="marca"><svg viewBox="0 0 60 60" fill="none"><path d="M2 30h12l8-18 13 36 8-18h15" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>CyberPulse</div><span class="nivel mono" id="nivel"></span></header>
   <div class="serie"><span class="mono" id="serie"></span><div class="barra"><i id="progress"></i></div></div>
   <section id="contenido"><div id="interior"></div></section>
   <div class="narration" id="narration"></div>
   <footer class="mono"><span>@cyberpulse89</span><span id="counter"></span></footer>
+  <div id="barrido"></div>
 </main>
 <div class="note">VISTA PREVIA · BORRADOR</div>
 <nav class="controls"><button id="play">Reproducir</button><button id="pause">Pausar</button><button id="restart">Reiniciar</button></nav>
@@ -79,18 +84,58 @@ function marcado(node, text, re, tag) {
   return node;
 }
 // El código no se parte: la letra se ajusta a la línea más larga del bloque (24–40 px).
-function tamanoCodigo(lineas, ancho) {
+function tamanoCodigo(lineas, ancho, maximo=40) {
   const largo=Math.max(...lineas.map(l=>l.replace(/\[\[|\]\]/g,'').length));
-  return Math.max(24, Math.min(40, Math.floor(ancho/(largo*0.62))));
+  return Math.max(24, Math.min(maximo, Math.floor(ancho/(largo*0.62))));
 }
 function codigo(text) { return marcado(el('code','mono'), text, /\[\[(.+?)\]\]/, 'mark'); }
 
-function particulas() {
-  // Semilla fija: el mismo reel siempre dibuja el mismo fondo.
-  const ctx=document.getElementById('particulas').getContext('2d'); let s=7;
-  const r=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
-  for(let i=0;i<90;i++){ ctx.fillStyle=`rgba(85,220,229,${0.08+r()*0.25})`; ctx.beginPath(); ctx.arc(r()*1080,r()*1920,1+r()*2.2,0,Math.PI*2); ctx.fill(); }
+// Todo se calcula a partir del tiempo t: el mismo instante siempre dibuja el mismo fotograma,
+// así la exportación puede grabar el reel fotograma a fotograma.
+const ENTRADA=0.35, LINEA=0.5, SALIDA=0.18, BARRIDO=0.32;
+const sat=x=>Math.min(1,Math.max(0,x));
+const suave=x=>1-Math.pow(1-sat(x),3);
+const motas=(()=>{ let s=7; const r=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+  return Array.from({length:90},()=>({x:r()*1080,y:r()*1920,r:1+r()*2.2,a:0.08+r()*0.25,v:6+r()*22})); })();
+function particulas(t) {
+  // Semilla fija y deriva lenta hacia arriba.
+  const ctx=document.getElementById('particulas').getContext('2d'); ctx.clearRect(0,0,1080,1920);
+  for(const m of motas){ ctx.fillStyle=`rgba(85,220,229,${m.a})`; ctx.beginPath(); ctx.arc(m.x,((m.y-t*m.v)%1920+1920)%1920,m.r,0,Math.PI*2); ctx.fill(); }
 }
+
+// Orden en que aparecen las piezas tras el titular. La plantilla y los efectos de sonido
+// salen de esta misma lista.
+function piezas(scene) {
+  const p=[];
+  if(scene.sub)p.push('sub');
+  if(scene.bloque){p.push('caja'); scene.bloque.lineas.forEach(()=>p.push('linea'));}
+  if(scene.cambio)p.push('caja','antes','despues');
+  if(scene.estado)p.push('impacto');
+  if(scene.puntos)scene.puntos.forEach(()=>p.push('punto'));
+  if(scene.tipo==='cierre')p.push('cta');
+  return p;
+}
+// Una pieza nueva cada 0,45–1,7 s durante los primeros dos tercios de la escena: siempre
+// hay algo cambiando en pantalla. La caja aparece justo antes de su primera línea.
+// En la portada todo entra en menos de un segundo y medio: es el gancho.
+function tiempos(lista, d, gancho=false) {
+  const visibles=lista.filter(k=>k!=='caja').length;
+  const ini=gancho?0.3:0.55, fin=Math.max(ini,0.62*d);
+  const gap=visibles>1?Math.min(gancho?0.5:1.7,Math.max(0.45,(fin-ini)/(visibles-1))):0;
+  let k=0; const out=lista.map(tipo=>tipo==='caja'?null:ini+(k++)*gap);
+  return out.map((t,i)=>t??Math.max(0.3,(out.slice(i+1).find(x=>x!==null)??ini)-0.2));
+}
+function inicios() { let s=0; return reel.scenes.map(sc=>{const a=s; s+=sc.duration; return a;}); }
+function eventos() {
+  const sonidos={linea:'tecla',antes:'tecla',despues:'tecla',impacto:'impacto',punto:'check'};
+  const out=[{t:0,tipo:'impacto'}];
+  inicios().forEach((ini,i)=>{
+    const sc=reel.scenes[i]; if(i)out.push({t:Math.max(0,ini-0.08),tipo:'corte'});
+    const lista=piezas(sc); tiempos(lista,sc.duration,sc.tipo==='portada').forEach((t,k)=>{ if(sonidos[lista[k]])out.push({t:ini+t,tipo:sonidos[lista[k]]}); });
+  });
+  return out;
+}
+let anim=[];
 
 function ajustar() {
   const caja=document.getElementById('contenido'), interior=document.getElementById('interior');
@@ -103,30 +148,77 @@ function renderScene(index) {
   const scene=reel.scenes[index];
   stage.style.setProperty('--acento',acentos[scene.acento]||acentos.cian);
   document.getElementById('counter').textContent=`${String(index+1).padStart(2,'0')} / ${String(reel.scenes.length).padStart(2,'0')}`;
-  document.getElementById('contenido').className=scene.tipo;
-  const interior=document.getElementById('interior'); interior.replaceChildren();
-  interior.append(el('span','rotulo mono',scene.label.toUpperCase()));
-  interior.append(marcado(el('h1'), scene.title, /\*(.+?)\*/, 'em'));
-  if(scene.sub) interior.append(el('p','sub',scene.sub));
-  if(scene.bloque){ const b=el('div','bloque'); b.style.setProperty('--codigo',tamanoCodigo(scene.bloque.lineas,812)+'px'); b.append(el('small','mono',scene.bloque.etiqueta.toUpperCase())); scene.bloque.lineas.forEach(l=>b.append(codigo(l))); interior.append(b); }
-  if(scene.cambio){
-    const b=el('div','bloque cambio'); b.style.setProperty('--codigo',tamanoCodigo([scene.cambio.antes,scene.cambio.despues],642)+'px'); b.append(el('small','mono',scene.cambio.etiqueta.toUpperCase()));
-    const antes=el('div','fila antes'); antes.append(el('b','mono','ANTES'),codigo(scene.cambio.antes));
-    const despues=el('div','fila'); despues.append(el('b','mono','DESPUÉS'),codigo(scene.cambio.despues));
-    b.append(antes, el('div','flecha','↓'), despues); interior.append(b);
+  const contenido=document.getElementById('contenido'); contenido.className=scene.tipo; contenido.style.transform='';
+  const interior=document.getElementById('interior'); interior.replaceChildren(); interior.style.opacity=1; interior.style.transform='';
+  const lista=piezas(scene), ts=tiempos(lista,scene.duration,scene.tipo==='portada'); let k=0;
+  const nodos=[];
+  const pieza=(node)=>{ nodos.push({node,kind:lista[k],t:ts[k]}); k++; return node; };
+  const rotulo=el('span','rotulo mono',scene.label.toUpperCase());
+  const titulo=marcado(el('h1'), scene.title, /\*(.+?)\*/, 'em');
+  interior.append(rotulo,titulo);
+  nodos.push({node:rotulo,kind:'entra',t:scene.tipo==='portada'?-1:0.05},{node:titulo,kind:scene.tipo==='portada'?'gancho':'titulo',t:scene.tipo==='portada'?0:0.1});
+  if(scene.sub) interior.append(pieza(el('p','sub',scene.sub)));
+  if(scene.bloque){
+    const b=pieza(el('div','bloque')); b.style.setProperty('--codigo',tamanoCodigo(scene.bloque.lineas,812,scene.tipo==='portada'?64:40)+'px'); b.append(el('small','mono',scene.bloque.etiqueta.toUpperCase()));
+    scene.bloque.lineas.forEach(l=>b.append(pieza(codigo(l)))); interior.append(b);
   }
-  if(scene.estado){ const e=el('div','estado'); e.append(el('strong','mono',scene.estado.codigo), el('span','',scene.estado.texto)); interior.append(e); }
-  if(scene.puntos){ const ul=el('ul','puntos'); scene.puntos.forEach(p=>ul.append(el('li','',p))); interior.append(ul); }
-  if(scene.tipo==='cierre') interior.append(el('span','cta mono','GUÁRDALO · SÍGUENOS PARA MÁS'));
+  if(scene.cambio){
+    const b=pieza(el('div','bloque cambio')); b.style.setProperty('--codigo',tamanoCodigo([scene.cambio.antes,scene.cambio.despues],642)+'px'); b.append(el('small','mono',scene.cambio.etiqueta.toUpperCase()));
+    const antes=pieza(el('div','fila antes')); antes.append(el('b','mono','ANTES'),codigo(scene.cambio.antes));
+    const despues=el('div','fila'); despues.append(el('b','mono','DESPUÉS'),codigo(scene.cambio.despues));
+    const grupo=pieza(el('div','cambio')); grupo.append(el('div','flecha','↓'),despues);
+    b.append(antes,grupo); interior.append(b);
+  }
+  if(scene.estado){ const e=pieza(el('div','estado')); e.append(el('strong','mono',scene.estado.codigo), el('span','',scene.estado.texto)); interior.append(e); }
+  if(scene.puntos){ const ul=el('ul','puntos'); scene.puntos.forEach(p=>ul.append(pieza(el('li','',p)))); interior.append(ul); }
+  if(scene.tipo==='cierre') interior.append(pieza(el('span','cta mono','GUÁRDALO · SÍGUENOS PARA MÁS')));
   if(!reel.subtitles) document.getElementById('narration').textContent=scene.narration;
   ajustar();
+  anim=nodos;
+}
+function animar(index, lt) {
+  const d=reel.scenes[index].duration;
+  let golpe=0;
+  for(const a of anim){
+    const s=a.node.style, p=suave((lt-a.t)/ENTRADA);
+    if(a.kind==='linea'){
+      // Se «teclea» de izquierda a derecha y el resaltado brilla al terminar.
+      const q=sat((lt-a.t)/LINEA), brillo=q>=1?Math.max(0,1-(lt-a.t-LINEA)/0.9):0;
+      s.opacity=q>0?1:0; s.clipPath=`inset(0 ${(1-q)*100}% 0 0)`;
+      a.node.querySelectorAll('mark').forEach(m=>m.style.boxShadow=brillo>0?`0 0 ${Math.round(28*brillo)}px color-mix(in srgb,var(--acento) ${Math.round(80*brillo)}%,transparent)`:'none');
+    } else if(a.kind==='gancho'){
+      // Portada: entra grande con separación de color que se asienta en 0,6 s.
+      // Visible desde el fotograma 0: la vista previa del feed nunca sale vacía.
+      const g=suave(lt/0.6), dx=(1-g)*12;
+      s.opacity=1; s.transform=`scale(${1.16-0.16*g})`; s.transformOrigin='left center';
+      s.textShadow=dx>0.3?`${dx}px 0 #ff2d55aa, ${-dx}px 0 #55dce5aa`:'none';
+    } else if(a.kind==='titulo'){
+      s.opacity=p; s.transform=`translateX(${(1-p)*70}px)`;
+    } else if(a.kind==='impacto'){
+      s.opacity=p; s.transform=`scale(${1.3-0.3*p})`; s.transformOrigin='left center';
+      if(lt>=a.t) golpe=Math.max(golpe,0.05*Math.exp(-(lt-a.t)*5));
+    } else {
+      s.opacity=p; s.transform=`translateY(${(1-p)*40}px)`;
+    }
+  }
+  // Zoom lento durante la escena y golpe de zoom con el resultado.
+  document.getElementById('contenido').style.transform=`scale(${1+0.03*sat(lt/d)+golpe})`;
+  // Salida: la escena se desliza fuera justo antes del corte (salvo la última).
+  const interior=document.getElementById('interior'), fuera=index<reel.scenes.length-1?sat((lt-(d-SALIDA))/SALIDA):0;
+  interior.style.opacity=1-fuera; interior.style.transform=fuera?`translateX(${-60*suave(fuera)}px)`:'';
+  // Barrido de luz con el acento en cada cambio de escena.
+  const barrido=document.getElementById('barrido'), b=index>0?lt/BARRIDO:1;
+  barrido.style.opacity=b<1?0.9:0; barrido.style.transform=`translateX(${-1400+2900*suave(b)}px) skewX(-14deg)`;
 }
 function seek(seconds) {
   elapsed=Math.max(0,Math.min(total,seconds));
-  let end=0,index=reel.scenes.length-1;
-  for(let i=0;i<reel.scenes.length;i++){end+=reel.scenes[i].duration;if(elapsed<end){index=i;break;}}
+  const ini=inicios();
+  let index=reel.scenes.length-1;
+  for(let i=0;i<reel.scenes.length;i++){if(elapsed<ini[i]+reel.scenes[i].duration){index=i;break;}}
   if(index!==active) renderScene(index);
-  document.getElementById('progress').style.width=`${(index+1)/reel.scenes.length*100}%`;
+  animar(index, elapsed-ini[index]);
+  particulas(elapsed);
+  document.getElementById('progress').style.width=`${elapsed/total*100}%`;
   if(reel.subtitles) renderSubtitle(elapsed);
 }
 function renderSubtitle(t) {
@@ -134,6 +226,8 @@ function renderSubtitle(t) {
   node.classList.add('subtitles');
   const cue=reel.subtitles.find(c=>c.start<=t&&t<c.end);
   node.classList.toggle('empty',!cue);
+  // Cada frase nueva entra con un pequeño salto.
+  node.style.transform=cue?`scale(${1+0.06*(1-suave((t-cue.start)/0.15))})`:'';
   const line=document.createElement('div');
   if(cue)for(const [i,word] of cue.words.entries()) {
     if(i)line.append(document.createTextNode(' '));
@@ -151,9 +245,10 @@ function tick(now){if(playing){seek(audio?audio.currentTime:elapsed+(now-last)/1
 const nivel=niveles[reel.nivel]||niveles.basico;
 document.getElementById('nivel').textContent=nivel[0]; document.getElementById('nivel').style.color=nivel[1];
 document.getElementById('serie').textContent=`${reel.serie.toUpperCase()} · EN 2 MINUTOS`;
-particulas();
 window.renderScene=renderScene;
 window.renderAt=seek;
+window.eventos=eventos;
+window.duracionTotal=total;
 // Con las fuentes ya cargadas se vuelve a medir el ajuste de la escena visible.
 document.fonts.ready.then(()=>{active=-1;seek(elapsed);});
 window.reelReady=true;

@@ -20,6 +20,12 @@ TEMPLATE_DOS_MINUTOS = ROOT / "content" / "reels" / "dos-minutos.html"
 FUENTES = ROOT / "content" / "reels" / "fuentes"
 EJEMPLO_DOS_MINUTOS = ROOT / "content" / "reels" / "ejemplos" / "sqli-login-bypass.json"
 PILOT = ROOT / "content" / "reels" / "password-reuse.json"
+FPS = 30
+RITMO_VOZ = "+8%"
+# Pausa tras cada escena: corta en «en 2 minutos» para no perder ritmo.
+PAUSA = {"clasico": 0.35, "dos_minutos": 0.15}
+# La portada es el gancho: se tiene que entender en los primeros segundos.
+MAX_PALABRAS_GANCHO = 22
 
 
 def muestras_silencio(t):
@@ -130,6 +136,10 @@ class Guion(BaseModel):
             tipos = [scene.tipo for scene in self.scenes]
             if tipos[0] != "portada" or tipos[-1] != "cierre" or "defensa" not in tipos:
                 raise ValueError("Empieza con «portada», incluye «defensa» y termina con «cierre»")
+            if len(self.scenes[0].narration.split()) > MAX_PALABRAS_GANCHO:
+                raise ValueError(
+                    f"La narración de la portada es el gancho: como máximo {MAX_PALABRAS_GANCHO} palabras"
+                )
         return self
 
 
@@ -176,7 +186,69 @@ async def generar_narracion(
     return await generar_escenas(
         [scene.narration for scene in guion.scenes], folder,
         provider=provider, voice=voice, model=model,
+        # «En 2 minutos» va con más ritmo; el formato clásico conserva su voz.
+        rate=RITMO_VOZ if guion.formato == "dos_minutos" else "+0%",
     )
+
+
+def grabar_fotogramas(html: str, output: Path, width: int, ffmpeg: str) -> list[dict]:
+    """Graba la plantilla fotograma a fotograma (animación real) y devuelve sus eventos."""
+    import subprocess
+
+    from playwright.sync_api import sync_playwright
+
+    escala = [] if width == 1080 else ["-vf", f"scale={width}:-2"]
+    proceso = subprocess.Popen(
+        [ffmpeg, "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS),
+         "-c:v", "mjpeg", "-i", "-", *escala, "-c:v", "libx264", "-preset", "medium",
+         "-crf", "18", "-pix_fmt", "yuv420p", str(output)],
+        stdin=subprocess.PIPE,
+    )
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 1080, "height": 1920})
+                page.set_content(html, wait_until="load")
+                page.add_style_tag(content=(
+                    ".stage {transform:none!important;margin:0!important;}"
+                    ".controls,.note {display:none!important;}"
+                ))
+                page.evaluate("document.fonts.ready.then(() => window.renderAt(0))")
+                total = page.evaluate("window.duracionTotal")
+                eventos = page.evaluate("window.eventos()")
+                cdp = page.context.new_cdp_session(page)
+                for i in range(int(total * FPS) + 1):
+                    page.evaluate("t => window.renderAt(t)", i / FPS)
+                    captura = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 92})
+                    proceso.stdin.write(base64.b64decode(captura["data"]))
+            finally:
+                browser.close()
+    finally:
+        proceso.stdin.close()
+        if proceso.wait() != 0:
+            raise RuntimeError("ffmpeg no pudo codificar los fotogramas del reel")
+    return eventos
+
+
+def mezclar(video: Path, voz: Path, eventos: list[dict], duracion: float, destino: Path,
+            ffmpeg: str) -> None:
+    """Une el vídeo con la voz tratada, la música (que se aparta con la voz) y los efectos."""
+    import subprocess
+
+    from app import audio_reel
+
+    fondo = audio_reel.escribir_wav(
+        destino.with_name("fondo.wav"), audio_reel.fondo(duracion, eventos),
+    )
+    subprocess.run(
+        [ffmpeg, "-y", "-loglevel", "error", "-i", str(video), "-i", str(voz), "-i", str(fondo),
+         "-filter_complex", audio_reel.FILTRO_MEZCLA, "-map", "0:v", "-map", "[audio]",
+         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+         "-movflags", "+faststart", str(destino)],
+        check=True,
+    )
+    fondo.unlink(missing_ok=True)
 
 
 def exportar(
@@ -207,7 +279,7 @@ def exportar(
             if silent:
                 durations = [max(5, len(s.narration.split()) / 2.5) for s in guion.scenes]
             else:
-                pause = AudioClip(muestras_silencio, duration=0.35, fps=44100)
+                pause = AudioClip(muestras_silencio, duration=PAUSA[guion.formato], fps=44100)
                 resources.append(pause)
                 segments = [concatenate_audioclips([a, pause]) for a in audios]
                 resources.extend(segments)
@@ -236,6 +308,21 @@ def exportar(
             html = construir_preview(guion, durations, audio_bytes, cues)
             preview = output / ("preview-subtitled.html" if subtitles else "preview.html")
             preview.write_text(html, encoding="utf-8")
+            if guion.formato == "dos_minutos":
+                import shutil
+
+                import imageio_ffmpeg
+
+                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+                video_mudo = folder / "video.mp4"
+                eventos = grabar_fotogramas(html, video_mudo, width, ffmpeg)
+                destino = output / ("reel-subtitled.mp4" if subtitles else "reel.mp4")
+                if narration is None:
+                    shutil.copyfile(video_mudo, destino)
+                else:
+                    mezclar(video_mudo, audio_path, eventos, sum(durations), destino, ffmpeg)
+                (output / "caption.txt").write_text(guion.caption, encoding="utf-8")
+                return preview
             frames = []
             caption_times = []
             caption_frames = []

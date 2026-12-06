@@ -89,3 +89,18 @@ def test_fallo_no_crea_audio_en_cache(tmp_path, monkeypatch):
     with pytest.raises(voz.ErrorVoz, match="429"):
         asyncio.run(voz.generar_escenas(["Texto"], tmp_path, provider="gemini"))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_ritmo_de_voz_entra_en_la_cache_solo_si_cambia(monkeypatch, tmp_path):
+    llamadas = []
+
+    async def falsa(text, voice, rate="+0%"):
+        llamadas.append(rate)
+        return b"mp3", [{"text": text, "start": 0.0, "end": 0.1}]
+
+    monkeypatch.setattr(voz, "sintetizar_edge", falsa)
+    normal = asyncio.run(voz.generar_escenas(["Hola"], tmp_path))
+    rapida = asyncio.run(voz.generar_escenas(["Hola"], tmp_path, rate="+8%"))
+    assert normal != rapida and llamadas == ["+0%", "+8%"]
+    asyncio.run(voz.generar_escenas(["Hola"], tmp_path))
+    assert llamadas == ["+0%", "+8%"]  # la voz normal sigue en caché
