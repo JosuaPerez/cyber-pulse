@@ -226,6 +226,15 @@ def test_ejemplo_dos_minutos_es_valido_y_usa_su_plantilla():
     g = reels_programados.validar_guion(json.dumps(NUEVO), "password-reuse", formato="dos_minutos")
     html = construir_preview(g, [4.0] * len(g.scenes))
     assert "EN 2 MINUTOS" in html and "__FUENTES__" not in html and "@font-face" in html
+    # La exportación graba fotograma a fotograma y pide a la plantilla los efectos.
+    assert "window.eventos=eventos" in html and "window.duracionTotal" in html
+
+
+def test_ejemplo_dos_minutos_abre_con_gancho_corto():
+    from app.reel_educativo import MAX_PALABRAS_GANCHO
+    portada = NUEVO["scenes"][0]
+    assert portada["tipo"] == "portada" and portada.get("bloque")
+    assert len(portada["narration"].split()) <= MAX_PALABRAS_GANCHO
 
 
 def test_solicitud_dos_minutos_rechaza_el_formato_clasico():
@@ -239,6 +248,7 @@ def test_solicitud_dos_minutos_rechaza_el_formato_clasico():
     (lambda d: d["scenes"][3].pop("cambio"), "cambio"),
     (lambda d: d.pop("nivel"), "nivel"),
     (lambda d: d["scenes"][1]["bloque"]["lineas"].append("x" * 65), "64"),
+    (lambda d: d["scenes"][0].__setitem__("narration", "palabra " * 23), "gancho"),
 ])
 def test_estructura_dos_minutos(mutar, mensaje):
     datos = nuevo()

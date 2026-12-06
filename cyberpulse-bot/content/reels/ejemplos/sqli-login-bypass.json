@@ -4,7 +4,7 @@
   "formato": "dos_minutos",
   "serie": "SQLi",
   "nivel": "basico",
-  "caption": "Una comilla y un OR 1=1 bastan para saltarse un login mal programado.\n\nTe explico paso a paso cómo funciona la inyección SQL y cómo se evita, en un laboratorio de práctica. Si empiezas, quédate con la idea de dato frente a instrucción; si ya programas, revisa que todas tus consultas sean parametrizadas.\n\nPractica solo en entornos propios o laboratorios como la Web Security Academy de PortSwigger o DVWA.\n\nFuentes: OWASP y PortSwigger Web Security Academy.\n\n¿Qué ataque quieres que explique en el próximo reel?\n\n#CyberPulse #Ciberseguridad #SQLInjection #HackingEtico #AppSec #DesarrolloSeguro",
+  "caption": "Una comilla y un OR 1=1 bastan para saltarse un login mal programado.\n\nTe explico paso a paso cómo funciona la inyección SQL y cómo se evita, en un laboratorio de práctica. Si empiezas, quédate con la idea de dato frente a instrucción; si ya programas, revisa que todas tus consultas sean parametrizadas.\n\nPractica solo en entornos propios o laboratorios como la Web Security Academy de PortSwigger o DVWA.\n\nFuentes: OWASP y PortSwigger Web Security Academy.\n\n¿Quieres la segunda parte, con inyección SQL a ciegas? Comenta «ciega».\n\n#CyberPulse #Ciberseguridad #SQLInjection #HackingEtico #AppSec #DesarrolloSeguro",
   "sources": [
     "https://owasp.org/www-community/attacks/SQL_Injection",
     "https://portswigger.net/web-security/sql-injection",
@@ -14,10 +14,14 @@
     {
       "tipo": "portada",
       "label": "SQLi · laboratorio",
-      "title": "Inyección *SQL*",
-      "sub": "¿sabes cómo funciona?",
-      "narration": "La inyección SQL lleva más de veinte años entre los fallos web más conocidos. Te la explico en dos minutos, en un laboratorio de práctica.",
-      "acento": "rojo"
+      "title": "Entra *sin contraseña*",
+      "sub": "con una sola comilla",
+      "narration": "Con esto entras a un login sin saber la contraseña. Te explico por qué funciona y cómo se arregla.",
+      "acento": "rojo",
+      "bloque": {
+        "etiqueta": "Campo usuario",
+        "lineas": ["[[' OR 1=1 -- -]]"]
+      }
     },
     {
       "tipo": "concepto",
@@ -97,10 +101,10 @@
     },
     {
       "tipo": "cierre",
-      "label": "Practica sin riesgo",
-      "title": "Pruébalo en un *laboratorio*",
-      "sub": "Web Security Academy · DVWA",
-      "narration": "Practica solo en laboratorios como la Web Security Academy de PortSwigger o DVWA. Guarda este reel y dime en comentarios qué ataque quieres que explique después.",
+      "label": "Quédate con esto",
+      "title": "Un dato nunca debe ser *código*",
+      "sub": "Practica en Web Security Academy · DVWA",
+      "narration": "Quédate con esto: lo que escribe el usuario es un dato, nunca parte de la consulta. Practícalo en la Web Security Academy o en DVWA. ¿Quieres la segunda parte, con inyección a ciegas? Comenta «ciega».",
       "acento": "cian"
     }
   ]

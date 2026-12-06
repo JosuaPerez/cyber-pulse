@@ -86,5 +86,10 @@ Desde la versión 2 de las solicitudes, los reels nuevos usan este formato. Est�
   python -m app.reel_educativo --script content/reels/ejemplos/sqli-login-bypass.json --export --subtitles
   ```
 
+- **Ritmo y retención** (desde la versión 3 de las solicitudes):
+  - **Gancho:** la narración de la portada tiene como máximo 22 palabras y abre con el resultado. El titular se ve desde el fotograma 0 y el payload de la portada se teclea antes del primer segundo.
+  - **Animación real:** la exportación graba la plantilla fotograma a fotograma (30 fps). Cada pieza entra por separado (una cada 0,45–1,7 s), el código se teclea línea a línea y su resaltado brilla. Hay zoom lento, golpe de zoom en el resultado, salida deslizada, barrido de luz en cada corte y subtítulos con un pequeño salto.
+  - **Audio:** la voz va un 8 % más rápida y con pausas de 0,15 s. La música y los efectos (barrido, impacto, teclas, check) se generan por código en `app/audio_reel.py`, así que no hay derechos de terceros. ffmpeg limpia la voz, aparta la música cuando hay voz y normaliza a -14 LUFS.
+  - **Tiempo de render:** unos 2–3 minutos por reel.
 - **Solicitudes antiguas:** las que siguen abiertas y sin respuesta se actualizan solas al formato nuevo (`actualizar_solicitudes`). El formato clásico sigue siendo válido para guiones anteriores.
 - **Rollback:** `git revert`. Las solicitudes de la versión 2 piden `dos_minutos`, así que tras revertir conviene borrar las que sigan abiertas en `data/borradores/reels/solicitudes/`.

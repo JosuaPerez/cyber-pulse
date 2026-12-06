@@ -86,7 +86,7 @@ def sintetizar_gemini(text: str, voice: str, model: str, style: str) -> bytes:
 
 async def generar_escenas(
     texts: list[str], folder: Path, *, provider: str = "edge", voice: str | None = None,
-    model: str = DEFAULT_MODEL, style: str = DEFAULT_STYLE,
+    model: str = DEFAULT_MODEL, style: str = DEFAULT_STYLE, rate: str = "+0%",
 ) -> list[Path]:
     if provider not in {"edge", "gemini"}:
         raise ValueError("Proveedor de voz desconocido")
@@ -97,6 +97,9 @@ async def generar_escenas(
         settings = {"text": text, "provider": provider, "voice": voice}
         if provider == "gemini":
             settings.update(model=model, style=style)
+        elif rate != "+0%":
+            # Solo entra en la huella si cambia: las voces ya generadas siguen valiendo.
+            settings["rate"] = rate
         digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:20]
         path = folder / f"voice-{index:02}-{digest}.{'wav' if provider == 'gemini' else 'mp3'}"
         marcas = ruta_marcas(path)
@@ -106,7 +109,7 @@ async def generar_escenas(
             path.write_bytes(data)
         elif provider == "edge" and (falta or not marcas.exists()):
             try:
-                audio, palabras = await sintetizar_edge(text, voice)
+                audio, palabras = await sintetizar_edge(text, voice, rate)
             except Exception:
                 raise ErrorVoz(
                     "Edge TTS rechazó la narración. Usa --provider gemini "
@@ -124,13 +127,13 @@ def ruta_marcas(audio: Path) -> Path:
     return audio.with_suffix(".words.json")
 
 
-async def sintetizar_edge(text: str, voice: str) -> tuple[bytes, list[dict]]:
+async def sintetizar_edge(text: str, voice: str, rate: str = "+0%") -> tuple[bytes, list[dict]]:
     """Audio MP3 y marcas por palabra ({text, start, end} en segundos) de Edge TTS."""
     import edge_tts
 
     audio = bytearray()
     palabras = []
-    comunicador = edge_tts.Communicate(text, voice, rate="+0%", boundary="WordBoundary")
+    comunicador = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
     async for trozo in comunicador.stream():
         if trozo["type"] == "audio":
             audio.extend(trozo["data"])
